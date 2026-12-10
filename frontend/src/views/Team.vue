@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { AlertTriangle, CalendarCheck, CalendarX, ChevronRight, Clock4, Plane, Search, UserCheck, Users } from "lucide-vue-next"
+import { AlertTriangle, CalendarCheck, CalendarX, ChevronRight, CircleCheck, CircleX, Clock4, Hourglass, Plane, Search, Split, UserCheck, Users } from "lucide-vue-next"
 import { computed, ref, watch } from "vue"
 
 import { call } from "@/api/client"
-import type { TeamOverview } from "@/api/types"
+import type { SessionKey, TeamOverview, TeamRow, TeamSession } from "@/api/types"
+import SessionChips from "@/components/sessions/SessionChips.vue"
 import Avatar from "@/components/ui/Avatar.vue"
+import Segmented from "@/components/ui/Segmented.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
 import AppBar from "@/components/ui/AppBar.vue"
@@ -13,6 +15,7 @@ import StatTile from "@/components/ui/StatTile.vue"
 import StatusBadge from "@/components/ui/StatusBadge.vue"
 import { useResource } from "@/composables/useResource"
 import { formatDate, formatTime, isoDate, titleCase } from "@/lib/format"
+import { SESSION_HINT, SESSION_LABEL, SESSION_STATUS, isPartial as isPartialDay } from "@/lib/sessions"
 import { useSession } from "@/stores/session"
 
 const session = useSession()
@@ -21,18 +24,47 @@ const date = ref(todayIso)
 const department = ref("")
 const filter = ref("")
 const search = ref("")
+/** "" = whole day; otherwise only that session's shifts count (split-shift staff) */
+const daySession = ref<"" | SessionKey>("")
+
 
 const departments = useResource((signal) => call<string[]>("team.get_departments", {}, { signal }))
 const { data, error, loading, reload } = useResource((signal) =>
 	call<TeamOverview>("team.get_team_overview", { date: date.value, department: department.value }, { signal }),
 )
 watch([date, department], () => reload())
+// tiles differ between whole-day and session views, so a filter from one means nothing in the other
+watch(daySession, () => (filter.value = ""))
+
+const isPartial = (r: TeamRow) => isPartialDay(r.sessions)
+/** the row's shifts in the chosen session (all of them for the whole day) */
+function shownSessions(r: TeamRow): TeamSession[] {
+	return daySession.value ? r.sessions.filter((s) => s.session === daySession.value) : r.sessions
+}
+/** a session's verdict when the employee has several shifts in it: present wins, then upcoming */
+function sessionStatus(r: TeamRow): TeamSession["status"] | null {
+	const st = new Set(shownSessions(r).map((s) => s.status))
+	return (["present", "upcoming", "absent", "off"] as const).find((k) => st.has(k)) ?? null
+}
+
+const inSession = computed(() => (data.value?.rows ?? []).filter((r) => !daySession.value || shownSessions(r).length))
+const sessionCounts = computed(() => {
+	const c = { present: 0, absent: 0, upcoming: 0, off: 0, partial: 0 }
+	for (const r of inSession.value) {
+		const st = sessionStatus(r)
+		if (st) c[st] += 1
+		if (isPartial(r)) c.partial += 1
+	}
+	return c
+})
 
 const rows = computed(() => {
 	const q = search.value.trim().toLowerCase()
-	return (data.value?.rows ?? []).filter((r) => {
+	return inSession.value.filter((r) => {
 		if (q && !(r.employee_name || "").toLowerCase().includes(q) && !r.employee.toLowerCase().includes(q)) return false
 		if (!filter.value) return true
+		if (filter.value === "Partial") return isPartial(r)
+		if (filter.value.startsWith("s:")) return sessionStatus(r) === filter.value.slice(2)
 		if (filter.value === "In Now") return r.currently_in
 		if (filter.value === "Late") return r.late_minutes > 0
 		if (filter.value === "Present") return ["Present", "Work From Home", "Half Day"].includes(r.status)
@@ -56,13 +88,26 @@ function toggle(f: string) {
 			<Skeleton card :lines="8" />
 		</template>
 		<template v-else>
-			<div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" :class="loading ? 'opacity-60' : ''">
+			<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+				<Segmented v-model="daySession" label="Session" :options="[{ value: '', label: 'All day' }, { value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'evening', label: 'Evening' }]" />
+				<span v-if="daySession" class="text-[13px] text-ink-500">{{ SESSION_HINT[daySession] }} · {{ inSession.length }} {{ inSession.length === 1 ? "employee" : "employees" }}</span>
+			</div>
+
+			<div v-if="daySession" class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" :class="loading ? 'opacity-60' : ''">
+				<StatTile clickable :active="filter === 's:present'" :label="`Present (${SESSION_LABEL[daySession].toLowerCase()})`" :value="sessionCounts.present" :icon="CircleCheck" tone="success" @click="toggle('s:present')" />
+				<StatTile clickable :active="filter === 's:absent'" :label="`Absent (${SESSION_LABEL[daySession].toLowerCase()})`" :value="sessionCounts.absent" :icon="CircleX" tone="danger" @click="toggle('s:absent')" />
+				<StatTile v-if="date === todayIso" clickable :active="filter === 's:upcoming'" label="Yet to start" :value="sessionCounts.upcoming" :icon="Hourglass" tone="neutral" @click="toggle('s:upcoming')" />
+				<StatTile clickable :active="filter === 's:off'" label="Leave / holiday" :value="sessionCounts.off" :icon="Plane" tone="info" @click="toggle('s:off')" />
+				<StatTile clickable :active="filter === 'Partial'" label="Partial day" hint="Present in one session, absent in another" :value="sessionCounts.partial" :icon="Split" tone="warning" @click="toggle('Partial')" />
+			</div>
+			<div v-else class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" :class="loading ? 'opacity-60' : ''">
 				<StatTile clickable :active="filter === 'Present'" label="Present" :value="data.summary.present + data.summary.half_day" :icon="CalendarCheck" tone="success" @click="toggle('Present')" />
 				<StatTile v-if="date === todayIso" clickable :active="filter === 'In Now'" label="In now" :value="data.summary.currently_in" :icon="UserCheck" tone="success" @click="toggle('In Now')" />
 				<StatTile clickable :active="filter === 'Late'" label="Late" :value="data.summary.late" :icon="Clock4" tone="warning" @click="toggle('Late')" />
 				<StatTile clickable :active="filter === 'On Leave'" label="On leave" :value="data.summary.on_leave" :icon="Plane" tone="info" @click="toggle('On Leave')" />
 				<StatTile clickable :active="filter === 'Not Marked'" label="Not marked" :value="data.summary.not_marked" :icon="AlertTriangle" tone="danger" @click="toggle('Not Marked')" />
 				<StatTile clickable :active="filter === 'Absent'" label="Absent" :value="data.summary.absent" :icon="CalendarX" tone="danger" @click="toggle('Absent')" />
+				<StatTile clickable :active="filter === 'Partial'" label="Partial day" hint="Missed a session" :value="data.summary.partial" :icon="Split" tone="warning" @click="toggle('Partial')" />
 			</div>
 
 			<div class="mb-3 flex flex-col gap-2 sm:flex-row">
@@ -86,14 +131,16 @@ function toggle(f: string) {
 							<template v-else-if="r.holiday !== null">Off today<template v-if="r.holiday && !/^(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day$/.test(r.holiday)"> · {{ r.holiday }}</template></template>
 							<template v-else>{{ titleCase(r.designation) || r.employee }}</template>
 						</p>
+						<SessionChips v-if="r.sessions.length > 1 || daySession" class="mt-1.5" :sessions="r.sessions" :focus="daySession" />
 					</div>
 					<div class="flex shrink-0 flex-col items-end gap-1">
-						<StatusBadge :status="r.status" />
+						<StatusBadge v-if="!daySession" :status="r.status" />
+						<span v-else-if="sessionStatus(r)" class="rounded-full border px-2 py-0.5 text-xs font-semibold" :class="SESSION_STATUS[sessionStatus(r)!].chip">{{ SESSION_STATUS[sessionStatus(r)!].label }}</span>
 						<span v-if="r.late_minutes > 0" class="text-xs font-medium text-amber-700">{{ r.late_minutes }} min late</span>
 					</div>
 					<ChevronRight class="h-5 w-5 shrink-0 text-ink-300" />
 				</RouterLink>
-				<EmptyState v-if="!rows.length" :icon="Users" :title="data.rows.length ? 'No one matches' : 'No team members'" :description="data.rows.length ? 'Try a different filter or search.' : 'Employees who report to you appear here once HR sets Reports To on their records.'" />
+				<EmptyState v-if="!rows.length" :icon="Users" :title="data.rows.length ? 'No one matches' : 'No team members'" :description="daySession && !inSession.length ? `No one has a ${SESSION_LABEL[daySession].toLowerCase()} shift on this day. Allocate shifts in the Shift planner.` : data.rows.length ? 'Try a different filter or search.' : 'Employees who report to you appear here once HR sets Reports To on their records.'" />
 			</div>
 		</template>
 	</div>

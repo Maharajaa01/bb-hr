@@ -14,7 +14,7 @@ withDefaults(defineProps<{ items: TimelineItem[]; scale?: boolean; scaleOnly?: b
 
 const TICKS = [0, 6, 12, 18, 24]
 function tickLabel(h: number) {
-	return h === 0 || h === 24 ? "12a" : h === 12 ? "12p" : h < 12 ? `${h}a` : `${h - 12}p`
+	return h === 0 || h === 24 ? "12 AM" : h === 12 ? "12 PM" : h < 12 ? `${h} AM` : `${h - 12} PM`
 }
 function color(item: TimelineItem) {
 	if (item.tone === "conflict") return "bg-danger"

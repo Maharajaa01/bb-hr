@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Component } from "vue"
 import { createMemoryHistory, createRouter } from "vue-router"
 
+import { useToasts } from "@/stores/toast"
 import CheckIn from "@/views/CheckIn.vue"
 
 const STATUS = {
@@ -85,11 +86,14 @@ beforeEach(() => {
 })
 
 describe("CheckIn", () => {
-	it("enables confirm only inside the geofence", async () => {
+	it("outside the geofence, tapping confirm says so and sends nothing", async () => {
 		setPosition(11.0168 + 500 / 111320, 76.9558, 10)
 		const w = await mountView()
 		expect(w.text()).toContain("Outside the office area")
-		expect(confirmButton(w).attributes("disabled")).toBeDefined()
+		await confirmButton(w).trigger("click")
+		await flushPromises()
+		expect(useToasts().items.map((t) => t.title)).toContain("You're outside the office location")
+		expect(punchBodies).toHaveLength(0)
 	})
 
 	it("shows success only after the server returns the created record", async () => {
@@ -172,7 +176,10 @@ describe("CheckIn", () => {
 			expect(w.text()).toContain("Set up face check-in to continue.")
 			expect(w.text()).not.toContain("Selfie required")
 			expect(w.find("[data-test=scan]").text()).toBe("first time")
-			expect(confirmButton(w).attributes("disabled")).toBeDefined()
+			await confirmButton(w).trigger("click")
+			await flushPromises()
+			expect(useToasts().items.map((t) => t.title)).toContain("Set up face check-in first")
+			expect(punchBodies).toHaveLength(0)
 		})
 
 		it("sends the scan with the punch and reports a first-time enrolment", async () => {

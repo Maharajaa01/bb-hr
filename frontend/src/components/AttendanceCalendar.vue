@@ -2,10 +2,13 @@
 import { ChevronLeft, ChevronRight } from "lucide-vue-next"
 import { computed } from "vue"
 
+import type { GapKind } from "@/api/types"
 import { formatDate, isoDate, MONTH_NAMES } from "@/lib/format"
+import { GAP_KINDS, GAP_META } from "@/lib/gaps"
 
 /** Month grid with tinted day tiles: present green, absent red, leave orange, half day split. */
-const props = defineProps<{ statuses: Record<string, string>; loading?: boolean; legend?: boolean }>()
+/** `marks`: late / early exit / in-between per day, shown as coloured dots under the date */
+const props = defineProps<{ statuses: Record<string, string>; marks?: Record<string, GapKind[]>; loading?: boolean; legend?: boolean }>()
 const month = defineModel<string>("month", { required: true }) // "YYYY-MM"
 const selected = defineModel<string | null>("selected", { default: null })
 
@@ -62,17 +65,20 @@ function tone(date: string) {
 				<div v-if="!c" />
 				<button
 					v-else
-					class="mx-auto grid h-10 w-10 place-items-center rounded-lg text-[15px] transition"
+					class="relative mx-auto grid h-10 w-10 place-items-center rounded-lg text-[15px] transition"
 					:class="[
 						selected === c.date ? '!bg-brand-500 !text-white' : tone(c.date),
 						c.date === todayIso && selected !== c.date ? '!text-brand-500 font-semibold' : '',
 						c.date > todayIso ? 'opacity-40' : '',
 					]"
-					:aria-label="`${formatDate(c.date)}${statuses[c.date] ? ': ' + statuses[c.date] : ''}`"
+					:aria-label="`${formatDate(c.date)}${statuses[c.date] ? ': ' + statuses[c.date] : ''}${marks?.[c.date]?.length ? ', ' + marks[c.date].map((k) => GAP_META[k].label).join(', ') : ''}`"
 					:aria-pressed="selected === c.date"
 					@click="selected = selected === c.date ? null : c.date"
 				>
 					{{ c.day }}
+					<span v-if="marks?.[c.date]?.length" class="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-0.5" aria-hidden="true">
+						<span v-for="k in marks[c.date]" :key="k" class="h-1.5 w-1.5 rounded-full ring-1 ring-white" :class="GAP_META[k].dot" />
+					</span>
 				</button>
 			</template>
 		</div>
@@ -81,6 +87,7 @@ function tone(date: string) {
 			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-danger-soft ring-1 ring-danger/30" />Absent</span>
 			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-warning-soft ring-1 ring-warning/40" />Leave</span>
 			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-gradient-to-br from-success-soft from-50% to-white to-50% ring-1 ring-success/30" />Half day</span>
+			<template v-if="marks"><span v-for="k in GAP_KINDS" :key="k" class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full" :class="GAP_META[k].dot" />{{ GAP_META[k].label }}</span></template>
 		</div>
 	</section>
 </template>

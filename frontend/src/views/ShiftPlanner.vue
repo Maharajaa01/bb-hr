@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, CheckSquare, Layers, Pencil, Plus, Search, Square, UserX, Users, X } from "lucide-vue-next"
+import { CalendarClock, CheckSquare, ChevronRight, Layers, Pencil, Plus, Search, Square, UserX, Users, X } from "lucide-vue-next"
 import { useMediaQuery } from "@vueuse/core"
 import { computed, ref } from "vue"
 
@@ -8,6 +8,7 @@ import type { PlannerEmployee, PlannerShift, PlannerShiftType, ShiftPlanner } fr
 import AllocateSheet from "@/components/shifts/AllocateSheet.vue"
 import DayTimeline from "@/components/shifts/DayTimeline.vue"
 import EditShiftSheet from "@/components/shifts/EditShiftSheet.vue"
+import EmployeeShiftsSheet from "@/components/shifts/EmployeeShiftsSheet.vue"
 import ShiftChip from "@/components/shifts/ShiftChip.vue"
 import ShiftTypeSheet from "@/components/shifts/ShiftTypeSheet.vue"
 import AppBar from "@/components/ui/AppBar.vue"
@@ -19,7 +20,7 @@ import Skeleton from "@/components/ui/Skeleton.vue"
 import StatTile from "@/components/ui/StatTile.vue"
 import { useResource } from "@/composables/useResource"
 import { formatDate, titleCase } from "@/lib/format"
-import { duration, PERIODS, periodOf } from "@/lib/shifts"
+import { duration, PERIODS, periodOf, shiftName } from "@/lib/shifts"
 
 const { data, error, loading, reload } = useResource((signal) => call<ShiftPlanner>("shifts.get_planner", {}, { signal }))
 
@@ -103,6 +104,25 @@ function openEdit(e: PlannerEmployee, s: PlannerShift) {
 	editOpen.value = true
 }
 
+// ---- one employee's shifts (tap a name)
+const detailsOpen = ref(false)
+const detailsName = ref<string | null>(null)
+const detailsEmployee = computed(() => (detailsName.value ? byName.value.get(detailsName.value) ?? null : null))
+function openDetails(e: PlannerEmployee) {
+	detailsName.value = e.name
+	detailsOpen.value = true
+}
+function editFromDetails(s: PlannerShift) {
+	if (!detailsEmployee.value) return
+	detailsOpen.value = false
+	openEdit(detailsEmployee.value, s)
+}
+function addFromDetails() {
+	if (!detailsEmployee.value) return
+	detailsOpen.value = false
+	openAllocate(detailsEmployee.value)
+}
+
 const typeOpen = ref(false)
 const editType = ref<PlannerShiftType | null>(null)
 function openType(t: PlannerShiftType | null) {
@@ -118,7 +138,8 @@ function showPeopleOn(t: PlannerShiftType) {
 function chipSub(s: PlannerShift, today: string) {
 	if (s.from_date > today) return `from ${formatDate(s.from_date, { year: false })}`
 	if (s.to_date) return `till ${formatDate(s.to_date, { year: false })}`
-	return s.shift_type
+	// the name only adds something when it is not just the times again (split shifts, custom names)
+	return s.shift_type === shiftName(s.start, s.end) ? undefined : s.shift_type
 }
 
 const groupedTypes = computed(() =>
@@ -208,23 +229,27 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 					class="grid grid-cols-[minmax(0,1fr)_auto] rounded-2xl border bg-white p-3 shadow-card transition lg:items-center lg:gap-x-4 lg:rounded-xl lg:py-2.5 lg:shadow-none lg:hover:bg-ink-50 lg:grid-cols-[minmax(230px,1.1fr)_minmax(0,1.15fr)_minmax(0,1.7fr)_44px]"
 					:class="selected.has(e.name) ? 'border-brand-500 bg-brand-50/50 ring-1 ring-brand-500 lg:hover:bg-brand-50' : 'border-ink-200'"
 				>
-						<button type="button" class="col-start-1 row-start-1 flex min-w-0 items-center gap-3 text-left" :aria-pressed="selected.has(e.name)" :aria-label="`Select ${e.employee_name}`" @click="toggle(e.name)">
-							<span class="relative shrink-0">
-								<Avatar :name="e.employee_name" :image="e.image" size="lg" />
-								<span class="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-md border-2 border-white" :class="selected.has(e.name) ? 'bg-brand-500 text-white' : 'bg-ink-200'">
-									<svg v-if="selected.has(e.name)" viewBox="0 0 16 16" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3 8.5l3 3 7-7" /></svg>
+						<div class="col-start-1 row-start-1 flex min-w-0 items-center gap-1">
+							<button type="button" class="grid h-10 w-9 shrink-0 place-items-center rounded-lg hover:bg-ink-100" role="checkbox" :aria-checked="selected.has(e.name)" :aria-label="`Select ${e.employee_name}`" @click="toggle(e.name)">
+								<component :is="selected.has(e.name) ? CheckSquare : Square" class="h-5 w-5" :class="selected.has(e.name) ? 'text-brand-500' : 'text-ink-300'" />
+							</button>
+							<button type="button" class="group flex min-w-0 flex-1 items-center gap-3 rounded-xl py-0.5 pr-1 text-left" :aria-label="`See ${e.employee_name}'s shifts`" @click="openDetails(e)">
+								<Avatar :name="e.employee_name" :image="e.image" size="lg" class="shrink-0" />
+								<span class="min-w-0">
+									<span class="block truncate font-semibold group-hover:text-brand-700 group-hover:underline">{{ titleCase(e.employee_name) }}</span>
+									<span class="block truncate text-[13px] text-ink-500">{{ titleCase(e.designation) || "—" }}<template v-if="e.department"> · {{ e.department.replace(/ - BBA$/, "") }}</template></span>
+									<span class="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium" :class="e.shifts.length ? 'text-brand-600' : 'text-danger'">
+										<CalendarClock class="h-3 w-3" /> {{ e.shifts.length ? `${e.shifts.length} ${e.shifts.length === 1 ? "shift" : "shifts"} · View` : "No shift" }}
+										<ChevronRight class="h-3 w-3" />
+									</span>
 								</span>
-							</span>
-							<span class="min-w-0">
-								<span class="block truncate font-semibold">{{ titleCase(e.employee_name) }}</span>
-								<span class="block truncate text-[13px] text-ink-500">{{ titleCase(e.designation) || "—" }}<template v-if="e.department"> · {{ e.department.replace(/ - BBA$/, "") }}</template></span>
-							</span>
-						</button>
+							</button>
+						</div>
 						<button type="button" class="col-start-2 row-start-1 grid h-10 w-10 shrink-0 place-items-center self-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100 lg:col-start-4" :aria-label="`Add a shift for ${e.employee_name}`" title="Add a shift" @click="openAllocate(e)">
 							<Plus class="h-5 w-5" />
 						</button>
 
-					<div class="col-span-2 row-start-2 mt-2.5 pl-[68px] lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:pl-0">
+					<div class="col-span-2 row-start-2 mt-2.5 pl-10 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:pl-0">
 						<div v-if="e.shifts.length" class="flex flex-wrap gap-1.5">
 							<ShiftChip v-for="s in e.shifts" :key="s.assignment" :start="s.start" :end="s.end" :sub="chipSub(s, data.today)" clickable :title="`Edit ${s.shift_type}`" @click="openEdit(e, s)" />
 						</div>
@@ -232,7 +257,7 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 							<UserX class="h-4 w-4" /> No shift yet — add one
 						</button>
 					</div>
-					<DayTimeline v-if="e.shifts.length" :items="e.shifts.filter((s) => s.from_date <= data!.today)" :height="isDesktop ? 'md' : 'sm'" class="col-span-2 row-start-3 mt-2 pl-[68px] lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0 lg:pl-0" />
+					<DayTimeline v-if="e.shifts.length" :items="e.shifts.filter((s) => s.from_date <= data!.today)" :height="isDesktop ? 'md' : 'sm'" class="col-span-2 row-start-3 mt-2 pl-10 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0 lg:pl-0" />
 				</li>
 			</ul>
 			<div v-if="!visible.length" class="card">
@@ -295,6 +320,7 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 		</div>
 
 		<AllocateSheet v-if="data" v-model="allocOpen" :employees="allocTargets" :shift-types="data.shift_types" :today="data.today" :preset-type="presetType" @saved="afterAllocate" @deselect="deselect" />
+		<EmployeeShiftsSheet v-if="data" v-model="detailsOpen" :employee="detailsEmployee" :today="data.today" @edit="editFromDetails" @add="addFromDetails" />
 		<EditShiftSheet v-if="data" v-model="editOpen" :employee="editEmployee" :shift="editShift" :today="data.today" @saved="reload" />
 		<ShiftTypeSheet v-if="data" v-model="typeOpen" :type="editType" :employees="employees" :existing-names="data.shift_types.map((t) => t.name)" @saved="reload" />
 	</div>

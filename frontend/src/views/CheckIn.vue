@@ -20,12 +20,14 @@ import { computed, nextTick, onMounted, ref } from "vue"
 import { ApiError, call } from "@/api/client"
 import type { AttendanceStatus, FaceScanResult, PunchResult } from "@/api/types"
 import FaceScan from "@/components/FaceScan.vue"
+import { useToasts } from "@/stores/toast"
 import AppBar from "@/components/ui/AppBar.vue"
 import HeaderTabs from "@/components/ui/HeaderTabs.vue"
 import AppButton from "@/components/ui/AppButton.vue"
 import Avatar from "@/components/ui/Avatar.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
 import LogTable from "@/components/ui/LogTable.vue"
+import Sheet from "@/components/ui/Sheet.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
 import Spinner from "@/components/ui/Spinner.vue"
 import { useCamera } from "@/composables/useCamera"
@@ -85,14 +87,41 @@ const face = computed(() => rules.value?.face)
 const faceRequired = computed(() => !!face.value?.enabled)
 /** A face scan replaces the selfie: its first frame is stored as the punch photo. */
 const photoRequired = computed(() => !!rules.value?.require_photo && !faceRequired.value)
-const ready = computed(
-	() =>
-		online.value &&
-		!submitting.value &&
-		(locationState.value === "ok" || locationState.value === "unrestricted") &&
-		(!photoRequired.value || !!photo.value) &&
-		(!faceRequired.value || !!faceScan.value),
-)
+/** The button stays tappable so it can explain what is missing (location, selfie, face scan). */
+const pressable = computed(() => online.value && !submitting.value)
+const locationOk = computed(() => locationState.value === "ok" || locationState.value === "unrestricted")
+const missingFace = computed(() => faceRequired.value && !faceScan.value)
+const missingPhoto = computed(() => photoRequired.value && !photo.value)
+const ready = computed(() => pressable.value && locationOk.value && !missingFace.value && !missingPhoto.value)
+
+const toasts = useToasts()
+const verifyCard = ref<HTMLElement | null>(null)
+const nudgeVerify = ref(false)
+/** Tapped the punch button before scanning: say so and point at the scan card. */
+function promptLocation() {
+	const title =
+		locationState.value === "outside" ? "You're outside the office location"
+		: locationState.value === "pending" ? "Location needed"
+		: locationState.value === "weak" ? "Weak GPS signal"
+		: locationState.value === "unconfigured" ? "Office location not set up"
+		: "Location unavailable"
+	toasts.error(title, blocker.value)
+	if (locationState.value === "pending" && !geo.locating.value) void geo.locate()
+}
+function promptVerification() {
+	if (missingFace.value) {
+		toasts.warning(
+			face.value?.enrolled ? "Scan your face first" : "Set up face check-in first",
+			`Tap Scan below, then ${actionLabel.value.toLowerCase()}.`,
+		)
+	} else {
+		toasts.warning("Take a selfie first", `Then ${actionLabel.value.toLowerCase()}.`)
+	}
+	verifyCard.value?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+	nudgeVerify.value = false
+	void nextTick(() => (nudgeVerify.value = true))
+	setTimeout(() => (nudgeVerify.value = false), 1600)
+}
 
 const blocker = computed(() => {
 	if (!online.value) return "You're offline. Connect to the internet to " + actionLabel.value.toLowerCase() + "."
@@ -134,6 +163,20 @@ function capture() {
 function retake() {
 	photo.value = null
 	void startCamera()
+}
+
+/** Check-out ends the working day, so ask first. A retry after a dropped connection was already confirmed. */
+const confirmingOut = ref(false)
+function onPunch() {
+	if (!pressable.value) return
+	if (!locationOk.value) return promptLocation()
+	if (missingFace.value || missingPhoto.value) return promptVerification()
+	if (action.value === "OUT" && !uncertain.value) confirmingOut.value = true
+	else void submit()
+}
+function confirmCheckOut() {
+	confirmingOut.value = false
+	void submit()
 }
 
 async function submit() {
@@ -287,9 +330,9 @@ const isOut = computed(() => action.value === "OUT")
 					<button
 						class="relative grid h-[100px] w-[100px] place-items-center rounded-full text-white shadow-lift transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
 						:class="isOut ? 'bg-danger' : 'bg-brand-500'"
-						:disabled="!ready"
+						:disabled="!pressable"
 						:aria-label="submitting ? 'Confirming with server' : uncertain ? `Retry ${actionLabel.toLowerCase()}` : `Confirm ${actionLabel.toLowerCase()}`"
-						@click="submit"
+						@click="onPunch"
 					>
 						<Spinner v-if="submitting" class="h-9 w-9" />
 						<Hand v-else class="h-11 w-11" :stroke-width="1.6" />
@@ -338,9 +381,11 @@ const isOut = computed(() => action.value === "OUT")
 					</button>
 				</div>
 
-				<FaceScan v-if="faceRequired" ref="faceScanner" v-model="faceScan" :enrolled="!!face?.enrolled" />
+				<div v-if="faceRequired" ref="verifyCard" class="rounded-2xl transition-shadow" :class="nudgeVerify ? 'animate-pulse ring-2 ring-warning' : ''">
+					<FaceScan ref="faceScanner" v-model="faceScan" :enrolled="!!face?.enrolled" />
+				</div>
 
-				<div v-if="photoRequired" class="card p-3">
+				<div v-if="photoRequired" ref="verifyCard" class="card p-3 transition-shadow" :class="nudgeVerify ? 'animate-pulse ring-2 ring-warning' : ''">
 					<div v-show="camera.active.value" class="relative mb-3 overflow-hidden rounded-xl bg-ink-950">
 						<video ref="video" class="aspect-square w-full -scale-x-100 object-cover" playsinline muted autoplay />
 						<div class="absolute inset-x-0 bottom-0 flex justify-center p-4">
@@ -389,5 +434,15 @@ const isOut = computed(() => action.value === "OUT")
 			<section class="-mx-3 lg:mx-0"><LogTable :rows="pairs" empty="No punches yet today" /></section>
 			</div>
 		</div>
+
+		<Sheet v-model="confirmingOut" title="Check out now?">
+			<p class="text-[14px] text-ink-600">
+				You've worked <span class="tabular font-semibold text-ink-900">{{ clock(workedSeconds).replace(/ /g, "") }}</span> today<template v-if="lastIn">, since {{ formatTime(lastIn.time) }}</template>. Your check-out will be recorded at the current time.
+			</p>
+			<div class="mt-5 grid grid-cols-2 gap-2.5">
+				<AppButton variant="secondary" @click="confirmingOut = false">Cancel</AppButton>
+				<AppButton variant="danger" @click="confirmCheckOut">Check out</AppButton>
+			</div>
+		</Sheet>
 	</div>
 </template>

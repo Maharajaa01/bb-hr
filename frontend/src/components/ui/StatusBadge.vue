@@ -27,6 +27,8 @@ const tone = computed(() => {
 			return "danger"
 		case "Holiday":
 			return "info"
+		case "Cancelled":
+			return "neutral"
 		default:
 			return "neutral"
 	}

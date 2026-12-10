@@ -127,14 +127,6 @@ export interface Dashboard {
 	month: Summary & { month: string; working_days_so_far: number; holidays_so_far: number }
 	upcoming_holidays: Holiday[]
 	recent_slips: SalarySlipRow[]
-	leave_balance: LeaveBalance
-}
-
-export interface LeaveBalance {
-	total: number
-	used: number
-	available: number
-	types: { leave_type: string; total: number; used: number; available: number }[]
 }
 
 export interface HistoryPunch {
@@ -157,6 +149,29 @@ export interface AttendanceRow {
 	leave_type: string | null
 	shift: string | null
 	punches: HistoryPunch[]
+	/** one entry per shift in force that day, earliest first */
+	sessions: TeamSession[]
+	/** late arrival / early exit / away-in-between time that day, past time only */
+	gaps: AttendanceGap[]
+}
+
+export type GapKind = "late" | "early" | "between"
+export interface AttendanceGap {
+	kind: GapKind
+	/** "4:30 PM" */
+	from: string
+	to: string
+	minutes: number
+	/** minutes covered by an approved permission */
+	permitted: number
+	session: string
+}
+
+export interface SessionSummary {
+	/** only sessions the employee had a shift in */
+	sessions: { session: SessionKey; label: string; present: number; absent: number; off: number; upcoming: number }[]
+	/** days present in one session, absent in another */
+	partial: number
 }
 
 export interface AttendanceHistory {
@@ -172,6 +187,14 @@ export interface AttendanceHistory {
 	page: number
 	page_length: number
 	summary: Summary
+	session_summary: SessionSummary
+	/** days in the rows with each kind of gap */
+	gap_summary: Record<GapKind, number>
+	/** current and upcoming shift allocations */
+	shifts: PlannerShift[]
+	/** Employee's default shift, used by HRMS on days without an allocation */
+	default_shift: { name: string; start: string; end: string } | null
+	today: string
 }
 
 export interface SalarySlipList {
@@ -188,6 +211,35 @@ export interface SalaryLine {
 	component: string
 	abbr: string
 	amount: number
+}
+
+export interface PermissionGap {
+	kind: "late" | "early" | "between" | "missed"
+	label: string
+	start: string
+	end: string
+	minutes: number
+	permitted: number
+	unpermitted: number
+	session: string
+}
+
+export interface PermissionDay {
+	date: string
+	status: string
+	absent_penalty: number
+	permitted: number
+	unpermitted: number
+	note: string
+	gaps: PermissionGap[]
+}
+
+export interface PermissionDeductions {
+	absent_days: number
+	permitted_minutes: number
+	unpermitted_minutes: number
+	daily_rate: number
+	days: PermissionDay[]
 }
 
 export interface SalarySlipDetail {
@@ -209,6 +261,7 @@ export interface SalarySlipDetail {
 	leave_without_pay: number
 	earnings: SalaryLine[]
 	deductions: SalaryLine[]
+	permission_deductions: PermissionDeductions | null
 	gross_pay: number
 	total_deduction: number
 	net_pay: number
@@ -243,6 +296,19 @@ export interface TeamRow {
 	late_minutes: number
 	working_hours: number | null
 	leave_type: string | null
+	/** one entry per shift in force that day, earliest first */
+	sessions: TeamSession[]
+}
+
+export type SessionKey = "morning" | "afternoon" | "evening"
+
+export interface TeamSession {
+	session: SessionKey
+	shift_type: string
+	start: string
+	end: string
+	status: "present" | "absent" | "upcoming" | "off"
+	first_in: string | null
 }
 
 export interface TeamSummary {
@@ -255,6 +321,8 @@ export interface TeamSummary {
 	not_marked: number
 	currently_in: number
 	late: number
+	/** present in one session, absent in another */
+	partial: number
 }
 
 export interface TeamOverview {
@@ -367,4 +435,52 @@ export interface ShiftSaveResult {
 	enabled_multiple?: boolean
 	message?: string
 	name?: string
+}
+
+export type PermissionType = "Leave" | "Late Arrival" | "Early Exit" | "In Between"
+export type PermissionStatus = "Pending" | "Approved" | "Rejected" | "Cancelled"
+
+export interface PermissionRequest {
+	name: string
+	employee: string
+	employee_name: string
+	department: string | null
+	permission_type: PermissionType
+	status: PermissionStatus
+	informed: boolean
+	from_date: string
+	to_date: string | null
+	days: number
+	session: string | null
+	from_time: string | null
+	to_time: string | null
+	minutes: number
+	reason: string
+	approver: string | null
+	decided_on: string | null
+	approver_remarks: string | null
+	creation: string
+	can_decide?: boolean
+}
+
+export interface ShiftSession {
+	start: string
+	end: string
+	label: string
+	minutes: number
+	shift_type: string
+}
+
+export interface DaySessions {
+	date: string
+	holiday: string | null
+	sessions: ShiftSession[]
+}
+
+export interface PermissionSummary {
+	active: boolean
+	rules_from: string | null
+	month: string
+	totals: { absent_days: number; permitted_minutes: number; unpermitted_minutes: number } | null
+	days: PermissionDay[]
 }

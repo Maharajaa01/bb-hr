@@ -1,4 +1,7 @@
-/** Shift timing helpers; the overlap rules mirror api/shifts.py. Times are "HH:MM" (24 h). */
+/**
+ * Shift timing helpers; the overlap rules mirror api/shifts.py.
+ * Times are stored and sent as "HH:MM" (24 h) but always shown as 12-hour time with AM/PM.
+ */
 import { Moon, Sun, Sunrise, Sunset, type LucideIcon } from "lucide-vue-next"
 
 export const DAY = 24 * 60
@@ -43,6 +46,32 @@ export function timeRange(start: string, end: string): string {
 	return `${time12(start)} – ${time12(end)}`
 }
 
+/** Default name for a new shift, same as api/shifts.py: "BBA 6:00 AM - 7:30 AM". */
+export function shiftName(start: string, end: string): string {
+	return `BBA ${time12(start)} - ${time12(end)}`
+}
+
+export type Meridiem = "AM" | "PM"
+export interface Parts12 {
+	hour: number // 1..12
+	minute: number // 0..59
+	meridiem: Meridiem
+}
+
+/** "18:45" -> { hour: 6, minute: 45, meridiem: "PM" } */
+export function toParts(t: string): Parts12 {
+	const mins = toMinutes(t)
+	const total = Number.isNaN(mins) ? 9 * 60 : mins
+	const h = Math.floor(total / 60)
+	return { hour: h % 12 || 12, minute: total % 60, meridiem: h >= 12 ? "PM" : "AM" }
+}
+
+/** { hour: 12, minute: 0, meridiem: "AM" } -> "00:00" */
+export function fromParts({ hour, minute, meridiem }: Parts12): string {
+	const h = (hour % 12) + (meridiem === "PM" ? 12 : 0)
+	return `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
+}
+
 /** "1 h 30 m" */
 export function duration(start: string, end: string): string {
 	const [s, e] = span(start, end)
@@ -65,7 +94,7 @@ export interface Period {
 
 export const PERIODS: Period[] = [
 	{ key: "morning", label: "Morning", icon: Sunrise, chip: "bg-amber-50 text-amber-800 border-amber-200", bar: "bg-amber-400", soft: "bg-amber-100" },
-	{ key: "midday", label: "Midday", icon: Sun, chip: "bg-sky-50 text-sky-800 border-sky-200", bar: "bg-sky-500", soft: "bg-sky-100" },
+	{ key: "midday", label: "Afternoon", icon: Sun, chip: "bg-sky-50 text-sky-800 border-sky-200", bar: "bg-sky-500", soft: "bg-sky-100" },
 	{ key: "evening", label: "Evening", icon: Sunset, chip: "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200", bar: "bg-fuchsia-500", soft: "bg-fuchsia-100" },
 	{ key: "night", label: "Night", icon: Moon, chip: "bg-indigo-50 text-indigo-800 border-indigo-200", bar: "bg-indigo-500", soft: "bg-indigo-100" },
 ]

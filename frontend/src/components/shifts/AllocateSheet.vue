@@ -9,7 +9,7 @@ import Avatar from "@/components/ui/Avatar.vue"
 import Segmented from "@/components/ui/Segmented.vue"
 import Sheet from "@/components/ui/Sheet.vue"
 import { titleCase } from "@/lib/format"
-import { datesOverlap, duration, timeRange, timesOverlap, toMinutes } from "@/lib/shifts"
+import { datesOverlap, duration, shiftName, timeRange, timesOverlap, toMinutes } from "@/lib/shifts"
 import { useToasts } from "@/stores/toast"
 
 import ConflictList from "./ConflictList.vue"
@@ -171,7 +171,7 @@ function skipConflicting() {
 					<p v-if="sameTimes" class="mt-2 flex items-center gap-1.5 text-[13px] text-brand-700"><Sparkles class="h-3.5 w-3.5" /> Same as saved shift “{{ sameTimes.name }}” — it will be reused.</p>
 					<label v-else class="mt-3 block">
 						<span class="label">Shift name <span class="text-ink-400">(optional)</span></span>
-						<input v-model="newName" type="text" maxlength="120" class="field" :placeholder="`BBA ${start}-${end}`" />
+						<input v-model="newName" type="text" maxlength="120" class="field" :placeholder="shiftName(start, end)" />
 					</label>
 				</template>
 			</section>

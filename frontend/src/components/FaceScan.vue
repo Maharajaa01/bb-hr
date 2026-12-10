@@ -26,7 +26,8 @@ let expiryTimer: ReturnType<typeof setTimeout> | undefined
 let cancelled = false
 
 const FRONT_FRAMES = 3
-const TURN_AT_MS = [900, 1400, 1900, 2400]
+// spread over ~3 s so slower turns are still caught; the server keeps the most-turned frame
+const TURN_AT_MS = [700, 1200, 1700, 2200, 2700, 3200]
 const SNAP = { maxSize: 480, quality: 0.85 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))

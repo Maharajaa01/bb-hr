@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { datesOverlap, duration, isOvernight, periodOf, segments, time12, timesOverlap } from "@/lib/shifts"
+import { datesOverlap, duration, fromParts, isOvernight, periodOf, segments, shiftName, time12, timesOverlap, toParts } from "@/lib/shifts"
 
 describe("shift overlap (mirrors api/shifts.py)", () => {
 	it("flags shifts that share time", () => {
@@ -30,6 +30,14 @@ describe("shift display", () => {
 		expect(time12("21:30")).toBe("9:30 PM")
 		expect(duration("06:00", "07:30")).toBe("1 h 30 m")
 		expect(duration("22:00", "06:00")).toBe("8 h")
+	})
+	it("names shifts and converts 12-hour picker parts", () => {
+		expect(shiftName("06:00", "19:30")).toBe("BBA 6:00 AM - 7:30 PM")
+		expect(toParts("18:45")).toEqual({ hour: 6, minute: 45, meridiem: "PM" })
+		expect(toParts("00:15")).toEqual({ hour: 12, minute: 15, meridiem: "AM" })
+		expect(fromParts({ hour: 12, minute: 0, meridiem: "AM" })).toBe("00:00")
+		expect(fromParts({ hour: 12, minute: 30, meridiem: "PM" })).toBe("12:30")
+		expect(fromParts({ hour: 9, minute: 5, meridiem: "PM" })).toBe("21:05")
 	})
 	it("colours by start time", () => {
 		expect(periodOf("06:00").key).toBe("morning")

@@ -8,7 +8,7 @@ import AppButton from "@/components/ui/AppButton.vue"
 import Avatar from "@/components/ui/Avatar.vue"
 import Sheet from "@/components/ui/Sheet.vue"
 import { titleCase } from "@/lib/format"
-import { datesOverlap, timeRange, timesOverlap } from "@/lib/shifts"
+import { datesOverlap, shiftName, timeRange, timesOverlap } from "@/lib/shifts"
 import { useToasts } from "@/stores/toast"
 
 import ConflictList from "./ConflictList.vue"
@@ -89,7 +89,7 @@ async function save() {
 			<p v-if="type" class="font-semibold">{{ type.name }}</p>
 			<label v-else class="block">
 				<span class="label">Name <span class="text-ink-400">(optional)</span></span>
-				<input v-model="name" type="text" maxlength="120" class="field" :placeholder="`BBA ${start}-${end}`" />
+				<input v-model="name" type="text" maxlength="120" class="field" :placeholder="shiftName(start, end)" />
 				<span v-if="nameTaken" class="mt-1 block text-[13px] text-danger">That name is already used.</span>
 			</label>
 

@@ -1,12 +1,37 @@
 <script setup lang="ts">
-import Spot, { type SpotName } from "@/components/illustrations/Spot.vue"
+import { ChevronRight } from "lucide-vue-next"
+import type { Component } from "vue"
 
-defineProps<{ to: string; label: string; spot: SpotName }>()
+export type QuickLinkTone = "brand" | "success" | "warning" | "danger" | "lavender"
+
+const props = withDefaults(
+	defineProps<{
+		to: string
+		label: string
+		icon: Component
+		tone?: QuickLinkTone
+	}>(),
+	{ tone: "brand" },
+)
+
+const toneClass: Record<QuickLinkTone, string> = {
+	brand: "bg-brand-50 text-brand-600 group-hover:bg-brand-100",
+	success: "bg-success-soft text-success",
+	warning: "bg-warning-soft text-warning-deep",
+	danger: "bg-danger-soft text-danger",
+	lavender: "bg-lavender text-lavender-deep",
+}
 </script>
 
 <template>
-	<RouterLink :to="to" class="flex aspect-[4/5] flex-col items-center justify-between gap-1 rounded-xl border border-ink-200 bg-white px-1.5 pb-2.5 pt-2 text-center transition hover:border-brand-300 active:scale-[.98] lg:aspect-auto lg:h-[132px] lg:hover:shadow-lift">
-		<Spot :name="spot" class="h-[84px] w-full" />
-		<span class="line-clamp-2 text-[14px] leading-tight text-ink-900">{{ label }}</span>
+	<RouterLink
+		:to="to"
+		class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-ink-200/90 bg-white px-2.5 py-3 text-center shadow-card transition hover:border-brand-300 active:scale-[.98] lg:flex-row lg:justify-start lg:gap-3 lg:px-3.5 lg:py-3 lg:text-left lg:hover:shadow-lift"
+	>
+		<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl transition" :class="toneClass[props.tone]">
+			<component :is="icon" class="h-5 w-5" :stroke-width="1.8" />
+		</span>
+		<span class="line-clamp-2 text-[13px] font-medium leading-tight text-ink-800 lg:flex-1 lg:text-[14px] lg:text-ink-900">{{ label }}</span>
+		<ChevronRight class="hidden h-4 w-4 shrink-0 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500 lg:block" />
 	</RouterLink>
 </template>

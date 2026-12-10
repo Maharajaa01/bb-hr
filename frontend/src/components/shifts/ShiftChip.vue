@@ -17,7 +17,7 @@ const period = computed(() => periodOf(props.start))
 	>
 		<component :is="period.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
 		<span class="min-w-0">
-			<span class="tabular block whitespace-nowrap text-[13px] font-semibold leading-tight">{{ timeRange(start, end) }}</span>
+			<span class="tabular block whitespace-nowrap text-[13px] font-semibold leading-tight"><span class="font-bold">{{ period.label }}</span> · {{ timeRange(start, end) }}</span>
 			<span v-if="sub" class="block truncate text-[11px] leading-tight opacity-80">{{ sub }}</span>
 		</span>
 	</component>

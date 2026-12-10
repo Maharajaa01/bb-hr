@@ -13,6 +13,6 @@ export function useNav() {
 	}
 	const items = computed(() => NAV.filter(allowed))
 	/** "+" action sheet: the quick actions this user can take. */
-	const actions = computed(() => items.value.filter((i) => ["/check-in", "/holidays", "/attendance", "/team", "/exceptions", "/hr"].includes(i.to)).slice(0, 5))
+	const actions = computed(() => items.value.filter((i) => ["/check-in", "/permissions", "/approvals", "/attendance", "/holidays", "/team", "/exceptions", "/hr"].includes(i.to)).slice(0, 5))
 	return { items, actions, allowed }
 }
