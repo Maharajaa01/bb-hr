@@ -5,3 +5,5 @@
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 bb_academy_hrms.patches.enable_face_verification
+bb_academy_hrms.patches.shift_names_12_hour
+bb_academy_hrms.patches.backfill_checkin_source

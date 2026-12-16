@@ -154,20 +154,22 @@ describe("CheckIn", () => {
 	})
 
 	describe("with face verification", () => {
-		const SCAN = { token: "tok_123456789", front: ["data:image/jpeg;base64,AAA"], turn: ["data:image/jpeg;base64,BBB"], preview: "data:image/jpeg;base64,AAA" }
+		const SCAN = { token: "tok_123456789", front: ["data:image/jpeg;base64,AAA"], turns: { left: ["data:image/jpeg;base64,BBB"], right: ["data:image/jpeg;base64,CCC"] }, preview: "data:image/jpeg;base64,AAA" }
 		const reset = vi.fn()
+		const start = vi.fn()
 		/** Stands in for the camera: "scanning" just emits a finished scan. */
 		const FaceScanStub = {
 			props: ["modelValue", "enrolled"],
 			emits: ["update:modelValue"],
 			setup(_p: unknown, { expose }: { expose: (e: Record<string, unknown>) => void }) {
-				expose({ reset })
+				expose({ reset, start })
 			},
 			template: `<button data-test="scan" @click="$emit('update:modelValue', ${JSON.stringify(SCAN).replace(/"/g, "'")})">{{ enrolled ? 'enrolled' : 'first time' }}</button>`,
 		}
 
 		beforeEach(() => {
 			reset.mockClear()
+			start.mockClear()
 			status = { ...STATUS, rules: { ...STATUS.rules, require_photo: true, face: { enabled: true, liveness: true, enrolled: false } } }
 		})
 
@@ -189,10 +191,48 @@ describe("CheckIn", () => {
 			expect(confirmButton(w).attributes("disabled")).toBeUndefined()
 			await confirmButton(w).trigger("click")
 			await flushPromises()
-			expect(punchBodies[0]).toMatchObject({ face: { token: SCAN.token, front: SCAN.front, turn: SCAN.turn } })
+			expect(punchBodies[0]).toMatchObject({ face: { token: SCAN.token, front: SCAN.front, turns: SCAN.turns } })
 			expect(punchBodies[0].photo).toBeUndefined()
 			expect(punchBodies[0].face).not.toHaveProperty("preview")
 			expect(w.text()).toContain("Face check-in is set up")
+		})
+
+		it("does not start scanning by itself before a face is enrolled", async () => {
+			await mountView({ FaceScan: FaceScanStub })
+			expect(start).not.toHaveBeenCalled()
+		})
+
+		it("once enrolled, scans on open and checks in without a tap", async () => {
+			status = { ...status, rules: { ...status.rules, face: { enabled: true, liveness: true, enrolled: true } } }
+			punchHandler = () => json({ message: { ok: true, replayed: false, checkin: "EMP-CKIN-2", log_type: "IN", time: "2026-10-16 09:00:05", location: "Main Campus", distance: 20, attendance: null, warning: null, face_status: "Verified", message: "Checked in at 09:00 AM" } })
+			const w = await mountView({ FaceScan: FaceScanStub })
+			expect(start).toHaveBeenCalledTimes(1)
+			await w.find("[data-test=scan]").trigger("click") // the scan finishes
+			await flushPromises()
+			expect(punchBodies).toHaveLength(1)
+			expect(punchBodies[0]).toMatchObject({ log_type: "IN", face: { token: SCAN.token } })
+			expect(w.text()).toContain("Face verified")
+		})
+
+		it("once enrolled, checks out without a tap or a confirmation", async () => {
+			status = { ...status, next_action: "OUT", checked_in: true, rules: { ...status.rules, face: { enabled: true, liveness: true, enrolled: true } } }
+			punchHandler = () => json({ message: { ok: true, replayed: false, checkin: "EMP-CKIN-3", log_type: "OUT", time: "2026-10-16 18:00:05", location: "Main Campus", distance: 20, attendance: null, warning: null, face_status: "Verified", message: "Checked out at 06:00 PM" } })
+			const w = await mountView({ FaceScan: FaceScanStub })
+			await w.find("[data-test=scan]").trigger("click")
+			await flushPromises()
+			expect(punchBodies).toHaveLength(1)
+			expect(punchBodies[0]).toMatchObject({ log_type: "OUT" })
+		})
+
+		it("once enrolled, a mismatch shows the server's refusal", async () => {
+			status = { ...status, rules: { ...status.rules, face: { enabled: true, liveness: true, enrolled: true } } }
+			punchHandler = () =>
+				json({ exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ title: "Face Not Matching", message: "Your face does not match." })]) }, 417)
+			const w = await mountView({ FaceScan: FaceScanStub })
+			await w.find("[data-test=scan]").trigger("click")
+			await flushPromises()
+			expect(w.text()).toContain("Face Not Matching")
+			expect(reset).toHaveBeenCalled()
 		})
 
 		it("a face rejection discards the spent scan", async () => {

@@ -389,6 +389,7 @@ def punch(
 	doc.log_type = log_type
 	doc.time = now
 	doc.device_id = ("BB HR · " + (device or "web"))[:140]
+	doc.bbhr_source = "Mobile"
 	doc.bbhr_request_id = request_id or None
 	doc.bbhr_office_location = location_name
 	doc.bbhr_distance = distance

@@ -14,8 +14,8 @@ defineProps<{ sessions: TeamSession[]; focus?: SessionKey | "" }>()
 	<div class="flex flex-wrap gap-1.5">
 		<span
 			v-for="s in sessions"
-			:key="s.shift_type"
-			class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium"
+			:key="`${s.shift_type}-${s.start}`"
+			class="inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium leading-snug"
 			:class="[SESSION_STATUS[s.status].chip, focus && s.session !== focus ? 'opacity-50' : '']"
 			:title="`${s.shift_type} · ${timeRange(s.start, s.end)}`"
 		>

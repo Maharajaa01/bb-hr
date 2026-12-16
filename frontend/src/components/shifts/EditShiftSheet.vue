@@ -60,7 +60,7 @@ const localConflicts = computed<ShiftConflict[]>(() => {
 const conflicts = computed(() => (serverConflicts.value.length ? serverConflicts.value : localConflicts.value))
 
 const timeline = computed<TimelineItem[]>(() => {
-	const items: TimelineItem[] = others.value.map((s) => ({ start: s.start, end: s.end, label: s.shift_type }))
+	const items: TimelineItem[] = others.value.map((s) => ({ start: s.start, end: s.end, sessions: s.sessions, label: s.shift_type }))
 	if (start.value && end.value && start.value !== end.value) items.push({ start: start.value, end: end.value, tone: conflicts.value.length ? "conflict" : "new", label: "This shift" })
 	return items
 })
@@ -122,7 +122,7 @@ async function remove() {
 
 			<TimeRangeInput v-model:start="start" v-model:end="end" />
 
-			<section class="grid grid-cols-2 gap-3">
+			<section class="grid grid-cols-1 gap-3 xs:grid-cols-2">
 				<label class="block">
 					<span class="label flex items-center gap-1"><CalendarDays class="h-3.5 w-3.5" /> From</span>
 					<input v-model="fromDate" type="date" class="field" :disabled="started" />

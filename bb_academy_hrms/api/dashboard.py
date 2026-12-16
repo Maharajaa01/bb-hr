@@ -1,7 +1,9 @@
 """The employee home screen in one round trip."""
 
+from datetime import timedelta
+
 import frappe
-from frappe.utils import get_first_day, get_last_day, getdate, today
+from frappe.utils import get_datetime, get_first_day, get_last_day, getdate, now_datetime, today
 
 from bb_academy_hrms.api import attendance, holidays, salary
 from bb_academy_hrms.api.history import summarize
@@ -14,7 +16,7 @@ def month_summary(employee, ref=None):
 	rows = frappe.get_all(
 		"Attendance",
 		filters={"employee": employee, "docstatus": 1, "attendance_date": ["between", [start, end]]},
-		fields=["status", "working_hours", "late_entry"],
+		fields=["attendance_date", "status", "working_hours", "late_entry"],
 		ignore_permissions=True,
 	)
 	upto = min(end, ref)
@@ -25,36 +27,61 @@ def month_summary(employee, ref=None):
 		month=start.strftime("%B %Y"),
 		working_days_so_far=max(working_days, 0),
 		holidays_so_far=len(hols),
+		breakdown=month_breakdown(employee, start, upto, rows),
 	)
 
 
-def leave_balance(employee):
-	"""Totals across leave types from HRMS's own get_leave_details (read only)."""
-	from frappe.utils import flt
-	from hrms.hr.doctype.leave_application.leave_application import get_leave_details
+def month_breakdown(employee, start, upto, rows):
+	"""This month's absences, late arrivals, early exits and time away in between, each split by
+	whether an approved permission covered it.
 
-	try:
-		details = get_leave_details(employee, today()).get("leave_allocation") or {}
-	except Exception:
-		frappe.log_error(title="BB HR: leave balance lookup failed")
-		details = {}
-	total = sum(flt(d.get("total_leaves")) for d in details.values())
-	used = sum(flt(d.get("leaves_taken")) for d in details.values())
-	available = sum(flt(d.get("remaining_leaves")) for d in details.values())
-	return {
-		"total": round(total, 1),
-		"used": round(used, 1),
-		"available": round(available, 1),
-		"types": [
-			{
-				"leave_type": k,
-				"total": flt(v.get("total_leaves")),
-				"used": flt(v.get("leaves_taken")),
-				"available": flt(v.get("remaining_leaves")),
-			}
-			for k, v in details.items()
-		],
-	}
+	Absent: "Absent" days plus "On Leave" days; with permission when it was approved leave.
+	Late / early / in between: one count per occurrence (a split shift can have several a day),
+	measured from the punches against the shift sessions with the shift's grace periods, the same
+	way payroll measures them. With permission when an approved permission covers all of it."""
+	from bb_academy_hrms.utils import penalties as pen
+
+	out = {k: {"count": 0, "with_permission": 0, "without_permission": 0, "minutes": 0} for k in ("absent", "late", "early", "between")}
+	permits = pen.approved_permissions([employee], start, upto)
+	att = {getdate(r.attendance_date): r.status for r in rows}
+
+	for d, status in att.items():
+		if d > upto or status not in ("Absent", "On Leave"):
+			continue
+		ok = status == "On Leave" or permits.get((employee, d), {}).get("leave") is not None
+		_tally(out["absent"], ok)
+
+	emps = pen._employees([employee])
+	if not emps:
+		return out
+	shifts_on = pen.shift_lookup(emps)
+	holidays = pen._holidays(emps, start, upto).get(employee, {})
+	logs = pen._logs([employee], start, upto).get(employee, [])
+	now = now_datetime()
+	d = start
+	while d <= upto:
+		day, d = d, d + timedelta(days=1)
+		if day in holidays or att.get(day) in ("Absent", "On Leave", "Half Day") or not pen._in_service(emps[0], day):
+			continue
+		segs = pen.day_segments(shifts_on(employee, day))
+		day_start = get_datetime(f"{day} 00:00:00")
+		todays = pen._day_logs(logs, day_start, segs)
+		if not todays:
+			continue
+		# any approved permission counts here, informed beforehand or not
+		times = [(a, b, True) for a, b, _informed in permits.get((employee, day), {"times": []})["times"]]
+		result = pen.analyze_day(segs, pen.worked_spans(todays, day_start, segs), times)
+		now_min = (now - day_start).total_seconds() / 60
+		for g in result.gaps:
+			if g.kind in out and g.end <= now_min:  # today: only time already gone by
+				_tally(out[g.kind], not g.unpermitted, g.minutes)
+	return out
+
+
+def _tally(bucket, permitted, minutes=0):
+	bucket["count"] += 1
+	bucket["with_permission" if permitted else "without_permission"] += 1
+	bucket["minutes"] += minutes
 
 
 @frappe.whitelist(methods=["GET"])
@@ -65,5 +92,4 @@ def get_dashboard():
 		"month": month_summary(emp.name),
 		"upcoming_holidays": holidays.upcoming(emp.name, limit=4),
 		"recent_slips": salary.recent_slips(emp.name, limit=3),
-		"leave_balance": leave_balance(emp.name),
 	}

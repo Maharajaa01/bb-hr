@@ -81,6 +81,26 @@ export function duration(start: string, end: string): string {
 	return [h ? `${h} h` : "", m ? `${m} m` : ""].filter(Boolean).join(" ") || "0 m"
 }
 
+/** The working sessions of a shift: two for a split shift, else its own start - end. */
+export function sessionsOf(s: { start: string; end: string; sessions?: { start: string; end: string }[] }): { start: string; end: string }[] {
+	return s.sessions?.length ? s.sessions : [{ start: s.start, end: s.end }]
+}
+
+/** Worked minutes of a shift, leaving out the break between the sessions of a split shift. */
+export function workedMinutes(s: { start: string; end: string; sessions?: { start: string; end: string }[] }): number {
+	return sessionsOf(s).reduce((t, x) => {
+		const [a, b] = span(x.start, x.end)
+		return t + b - a
+	}, 0)
+}
+
+/** "1 h 30 m" from minutes */
+export function minutesLabel(mins: number): string {
+	const h = Math.floor(mins / 60)
+	const m = mins % 60
+	return [h ? `${h} h` : "", m ? `${m} m` : ""].filter(Boolean).join(" ") || "0 m"
+}
+
 export interface Period {
 	key: "morning" | "midday" | "evening" | "night"
 	label: string

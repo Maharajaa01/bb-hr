@@ -122,6 +122,34 @@ def get_salary_slip(name):
 		"total_in_words": doc.total_in_words,
 		"bank_name": doc.bank_name,
 		"bank_account_no": ("•••• " + str(doc.bank_account_no)[-4:]) if doc.bank_account_no else None,
+		"permission_deductions": _permission_deductions(doc),
+	}
+
+
+def _permission_deductions(doc):
+	"""The per-day reasons behind the permission deduction rows (utils/penalties.py), or None."""
+	import json
+
+	raw = doc.get("bbhr_penalty_details")
+	if not raw:
+		return None
+	try:
+		data = json.loads(raw)
+	except ValueError:
+		return None
+	from bb_academy_hrms.api.shifts import hhmm
+	from bb_academy_hrms.utils.penalties import KIND_LABEL
+
+	for d in data.get("days", []):
+		for g in d.get("gaps", []):
+			g["label"] = KIND_LABEL.get(g.get("kind"), g.get("kind"))
+			g["start"], g["end"] = hhmm(g["start"]), hhmm(g["end"])
+	return {
+		"absent_days": flt(doc.get("bbhr_absent_days")),
+		"permitted_minutes": cint(doc.get("bbhr_permitted_minutes")),
+		"unpermitted_minutes": cint(doc.get("bbhr_unpermitted_minutes")),
+		"daily_rate": flt(data.get("daily_rate")),
+		"days": data.get("days", []),
 	}
 
 

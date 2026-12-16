@@ -15,7 +15,7 @@ import {
 	Timer,
 	WifiOff,
 } from "lucide-vue-next"
-import { computed, nextTick, onMounted, ref } from "vue"
+import { computed, nextTick, onMounted, ref, watch } from "vue"
 
 import { ApiError, call } from "@/api/client"
 import type { AttendanceStatus, FaceScanResult, PunchResult } from "@/api/types"
@@ -165,6 +165,34 @@ function retake() {
 	void startCamera()
 }
 
+// ---- automatic face check ---------------------------------------------------
+/**
+ * Once a face is enrolled, opening the page starts the scan by itself, and a finished scan
+ * punches - check-in or check-out - without another tap, as soon as the location is known.
+ */
+const autoFace = computed(() => faceRequired.value && !!face.value?.enrolled)
+let autoStarted = false
+watch(
+	[autoFace, faceScanner, result],
+	() => {
+		if (autoStarted || !autoFace.value || !faceScanner.value || result.value) return
+		autoStarted = true
+		void faceScanner.value.start()
+	},
+	{ flush: "post" },
+)
+/** A new scan is waiting to be sent automatically. */
+const autoPending = ref(false)
+watch(faceScan, (scan, prev) => {
+	autoPending.value = !!scan && !prev && autoFace.value
+})
+watch([autoPending, locationState, pressable], () => {
+	if (!autoPending.value || !pressable.value || locationState.value === "pending") return
+	autoPending.value = false
+	if (!locationOk.value) return promptLocation()
+	void submit()
+})
+
 /** Check-out ends the working day, so ask first. A retry after a dropped connection was already confirmed. */
 const confirmingOut = ref(false)
 function onPunch() {
@@ -195,7 +223,7 @@ async function submit() {
 				longitude: fix?.longitude,
 				accuracy: fix?.accuracy,
 				photo: faceRequired.value ? undefined : photo.value,
-				face: faceScan.value ? { token: faceScan.value.token, front: faceScan.value.front, turn: faceScan.value.turn } : undefined,
+				face: faceScan.value ? { token: faceScan.value.token, front: faceScan.value.front, turns: faceScan.value.turns } : undefined,
 				request_id: requestId,
 				device: deviceLabel(),
 			},
@@ -307,7 +335,7 @@ const isOut = computed(() => action.value === "OUT")
 				<template v-if="result.location">at {{ result.location }}<template v-if="result.distance !== null"> · {{ formatDistance(result.distance) }} away</template></template>
 				<template v-else>Recorded</template>
 			</p>
-			<p v-if="result.face_status === 'Enrolled'" class="mt-3 text-sm text-success">Face check-in is set up. Next time just scan your face.</p>
+			<p v-if="result.face_status === 'Enrolled'" class="mt-3 text-sm text-success">Face check-in is set up with your front, left and right views. Next time just scan your face.</p>
 			<p v-else-if="result.face_status === 'Verified'" class="mt-3 text-sm text-success">Face verified</p>
 			<p class="mt-1 text-xs text-ink-400">Reference {{ result.checkin }}</p>
 			<p v-if="result.warning" class="mt-4 rounded-xl bg-warning-soft px-3 py-2 text-left text-sm text-warning-deep">{{ result.warning }}</p>
@@ -361,14 +389,14 @@ const isOut = computed(() => action.value === "OUT")
 						<MapPin v-else class="h-5 w-5" />
 					</span>
 					<div class="min-w-0 flex-1 text-[14px]">
-						<p v-if="locationState === 'ok'" class="truncate font-medium text-success">Inside {{ nearest!.location.name }}</p>
+						<p v-if="locationState === 'ok'" class="break-words font-medium leading-snug text-success">Inside {{ nearest!.location.name }}</p>
 						<p v-else-if="locationState === 'unrestricted'" class="truncate font-medium">Location check is off</p>
 						<p v-else-if="locationState === 'outside'" class="truncate font-medium text-danger">Outside the office area</p>
 						<p v-else-if="locationState === 'error'" class="truncate font-medium text-danger">Location unavailable</p>
 						<p v-else-if="locationState === 'weak'" class="truncate font-medium text-warning-deep">Weak GPS signal</p>
 						<p v-else-if="locationState === 'unconfigured'" class="truncate font-medium text-warning-deep">Office location not set up</p>
 						<p v-else class="truncate font-medium">{{ geo.locating.value ? "Finding your location…" : "Location needed" }}</p>
-						<p class="truncate text-[13px] text-ink-500">
+						<p class="break-words text-[13px] leading-snug text-ink-500">
 							<template v-if="locationState === 'ok'">{{ formatDistance(nearest!.distance) }} away · GPS ±{{ Math.round(geo.fix.value!.accuracy) }} m</template>
 							<template v-else-if="locationState === 'error'">{{ geo.error.value?.message }}</template>
 							<template v-else-if="locationState === 'pending'">Allow location when your phone asks</template>
@@ -382,7 +410,7 @@ const isOut = computed(() => action.value === "OUT")
 				</div>
 
 				<div v-if="faceRequired" ref="verifyCard" class="rounded-2xl transition-shadow" :class="nudgeVerify ? 'animate-pulse ring-2 ring-warning' : ''">
-					<FaceScan ref="faceScanner" v-model="faceScan" :enrolled="!!face?.enrolled" />
+					<FaceScan ref="faceScanner" v-model="faceScan" :enrolled="!!face?.enrolled" :complete="face?.complete ?? true" />
 				</div>
 
 				<div v-if="photoRequired" ref="verifyCard" class="card p-3 transition-shadow" :class="nudgeVerify ? 'animate-pulse ring-2 ring-warning' : ''">
@@ -397,7 +425,7 @@ const isOut = computed(() => action.value === "OUT")
 						<span v-else class="grid h-10 w-10 shrink-0 place-items-center rounded-full" :class="camera.error.value ? 'bg-danger-soft text-danger' : 'bg-ink-100 text-ink-500'"><Camera class="h-5 w-5" /></span>
 						<div class="min-w-0 flex-1 text-[14px]">
 							<p class="truncate font-medium" :class="photo ? 'text-success' : ''">{{ photo ? "Photo ready" : "Selfie required" }}</p>
-							<p class="truncate text-[13px]" :class="camera.error.value ? 'text-danger' : 'text-ink-500'">{{ camera.error.value?.message ?? (photo ? "Tap retake to change it" : "Take a quick photo to confirm it's you") }}</p>
+							<p class="break-words text-[13px] leading-snug" :class="camera.error.value ? 'text-danger' : 'text-ink-500'">{{ camera.error.value?.message ?? (photo ? "Tap retake to change it" : "Take a quick photo to confirm it's you") }}</p>
 						</div>
 						<button v-if="photo" class="inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[14px] font-medium text-brand-500 hover:bg-brand-50" @click="retake"><RotateCcw class="h-4 w-4" />Retake</button>
 						<button v-else-if="!camera.active.value" class="inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[14px] font-medium text-brand-500 hover:bg-brand-50" :disabled="camera.starting.value" @click="startCamera">

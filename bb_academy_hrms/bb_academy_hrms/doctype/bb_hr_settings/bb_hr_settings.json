@@ -19,6 +19,8 @@
   "column_break_face",
   "face_match_threshold",
   "face_max_failures",
+  "permission_section",
+  "permission_rules_from",
   "locations_section",
   "office_locations"
  ],
@@ -93,7 +95,7 @@
    "fieldname": "enable_face_verification",
    "fieldtype": "Check",
    "label": "Enable Face Verification",
-   "description": "At an employee's first check-in their face is enrolled; every later punch must match it. Delete the employee's BB HR Face Profile to make them enrol again."
+   "description": "At an employee's first check-in their face is enrolled with a complete scan (front, left and right views); every later punch must match it. Delete the employee's BB HR Face Profile to make them enrol again."
   },
   {
    "default": "1",
@@ -101,7 +103,7 @@
    "fieldname": "face_liveness",
    "fieldtype": "Check",
    "label": "Require Head-Turn Liveness Check",
-   "description": "The employee is asked to turn their head left or right (chosen at random) during the scan, so a printed photo or a still picture on a screen is refused."
+   "description": "The employee is asked to turn their head left or right (chosen at random) during the scan, and the turned face must match the enrolled view of that side, so a printed photo or a still picture on a screen is refused."
   },
   {
    "fieldname": "column_break_face",
@@ -125,6 +127,17 @@
    "non_negative": 1
   },
   {
+   "fieldname": "permission_section",
+   "fieldtype": "Section Break",
+   "label": "Permissions & Payroll Deductions"
+  },
+  {
+   "fieldname": "permission_rules_from",
+   "fieldtype": "Date",
+   "label": "Apply Permission Rules From",
+   "description": "From this date: a working day with no check-in in the shift is marked Absent, and salary slips cut pay for absences and late / early / in-between time. Approved permission asked beforehand: 1x pay cut. Without: 2x. Leave empty to keep the rules off."
+  },
+  {
    "fieldname": "locations_section",
    "fieldtype": "Section Break",
    "label": "Office Locations"
@@ -138,7 +151,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-10-20 10:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB_Academy_HRMS",
  "name": "BB HR Settings",

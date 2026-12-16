@@ -250,11 +250,27 @@ app_license = "mit"
 
 # BB HR (Vue PWA at /bbhr) ------------------------------------------------------
 
+# Employee form: pick the shift timing(s) right after a new employee is saved
+doctype_js = {
+	"Employee": "public/js/employee.js",
+	# Hiring flow: Job Offer → Appointment Letter / Employee Onboarding → Employee → Training Event
+	"Job Offer": "public/js/job_offer.js",
+	"Employee Onboarding": "public/js/employee_onboarding.js",
+}
+
 after_install = "bb_academy_hrms.setup.install.after_install"
 after_migrate = "bb_academy_hrms.setup.install.after_migrate"
 
+# Portal sidebar (/me): one link per installed app's workspace instead of ERPNext pages.
+update_website_context = ["bb_academy_hrms.utils.portal.update_website_context"]
+
 website_route_rules = [
 	{"from_route": "/bbhr/<path:app_path>", "to_route": "bbhr"},
+]
+
+# BB Academy's own job application form (web form "bb-job-application") replaces HRMS's.
+website_redirects = [
+	{"source": r"/job_application(/.*)?", "target": "/apply"},
 ]
 
 after_request = ["bb_academy_hrms.utils.http.after_request"]
@@ -262,13 +278,38 @@ after_request = ["bb_academy_hrms.utils.http.after_request"]
 # ZKTeco biometric terminals push punches to /iclock/* (ADMS protocol)
 page_renderer = ["bb_academy_hrms.integrations.zkteco_push.ZKPushRenderer"]
 
+permission_query_conditions = {
+	"Attendance": "bb_academy_hrms.utils.permissions.attendance_query",
+	"Employee Checkin": "bb_academy_hrms.utils.permissions.checkin_query",
+}
+
+has_permission = {
+	"Attendance": "bb_academy_hrms.utils.permissions.private_attendance_has_permission",
+	"Employee Checkin": "bb_academy_hrms.utils.permissions.private_attendance_has_permission",
+}
+
 doc_events = {
+	"Job Applicant": {
+		"validate": "bb_academy_hrms.utils.job_applicant.validate",
+	},
 	"Employee": {
-		"validate": "bb_academy_hrms.integrations.zkteco_push.employee_validate",
+		"validate": [
+			"bb_academy_hrms.integrations.zkteco_push.employee_validate",
+			"bb_academy_hrms.utils.employee_user.employee_validate",
+		],
 		"on_update": "bb_academy_hrms.integrations.zkteco_push.employee_on_update",
-	}
+	},
+	"Employee Checkin": {
+		"before_insert": "bb_academy_hrms.utils.checkin_source.before_insert",
+		"after_insert": "bb_academy_hrms.utils.penalties.on_checkin_insert",
+	},
+	"Salary Slip": {
+		"before_validate": "bb_academy_hrms.utils.penalties.before_salary_slip_validate",
+		"validate": "bb_academy_hrms.utils.penalties.apply_to_salary_slip",
+	},
 }
 
 scheduler_events = {
 	"hourly": ["bb_academy_hrms.integrations.zkteco_push.sync_employees_to_devices"],
+	"daily": ["bb_academy_hrms.utils.penalties.daily_mark_absences"],
 }

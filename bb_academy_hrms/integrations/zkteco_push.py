@@ -306,6 +306,7 @@ def _import_punch(device, emp, at, state):
 		doc.time = at
 		doc.device_id = f"{device.device_name or device.serial_number} ({device.serial_number})"[:140]
 		doc.bbhr_office_location = device.office_location
+		doc.bbhr_source = "Biometric"
 		doc.flags.ignore_permissions = True
 		doc.insert()
 	except frappe.ValidationError as e:

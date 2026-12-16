@@ -249,7 +249,7 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 							<Plus class="h-5 w-5" />
 						</button>
 
-					<div class="col-span-2 row-start-2 mt-2.5 pl-10 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:pl-0">
+					<div class="col-span-2 row-start-2 mt-2.5 min-w-0 xs:pl-10 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:pl-0">
 						<div v-if="e.shifts.length" class="flex flex-wrap gap-1.5">
 							<ShiftChip v-for="s in e.shifts" :key="s.assignment" :start="s.start" :end="s.end" :sub="chipSub(s, data.today)" clickable :title="`Edit ${s.shift_type}`" @click="openEdit(e, s)" />
 						</div>
@@ -293,7 +293,7 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 					<span class="grid h-7 w-7 place-items-center rounded-lg" :class="g.period.soft"><component :is="g.period.icon" class="h-4 w-4" /></span>
 					{{ g.period.label }} <span class="text-[13px] font-normal text-ink-500">{{ g.types.length }}</span>
 				</h2>
-				<ul class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+				<ul class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
 					<li v-for="t in g.types" :key="t.name" class="card flex flex-col p-3">
 						<div class="flex items-start gap-3">
 							<div class="min-w-0 flex-1">

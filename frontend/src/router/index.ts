@@ -6,8 +6,8 @@ declare module "vue-router" {
 	interface RouteMeta {
 		title?: string
 		public?: boolean
-		/** employee: needs a linked, active Employee. team: reporting manager or HR. hr: HR only. */
-		access?: "employee" | "team" | "hr"
+		/** employee: needs a linked, active Employee. team: HR, MD, Senior Manager or Manager. hr: HR only. */
+		access?: "employee" | "staff" | "team" | "hr" | "report"
 	}
 }
 
@@ -24,12 +24,14 @@ const routes: RouteRecordRaw[] = [
 			{ path: "salary/:name(.*)", name: "salary-slip", component: () => import("@/views/SalarySlipDetail.vue"), props: true, meta: { title: "Payslip" } },
 			{ path: "permissions", name: "permissions", component: () => import("@/views/Permissions.vue"), meta: { access: "employee", title: "Leave & permission" } },
 			{ path: "approvals", name: "approvals", component: () => import("@/views/Approvals.vue"), meta: { access: "team", title: "Approvals" } },
+			{ path: "salary-rules", name: "salary-rules", component: () => import("@/views/SalaryRules.vue"), meta: { access: "employee", title: "Salary Rules" } },
 			{ path: "holidays", name: "holidays", component: () => import("@/views/Holidays.vue"), meta: { access: "employee", title: "Holidays" } },
+			{ path: "hierarchy", name: "hierarchy", component: () => import("@/views/Hierarchy.vue"), meta: { access: "staff", title: "Company hierarchy" } },
 			{ path: "team", name: "team", component: () => import("@/views/Team.vue"), meta: { access: "team", title: "Team attendance" } },
 			{ path: "team/:employee", name: "team-member", component: () => import("@/views/AttendanceHistory.vue"), props: true, meta: { access: "team", title: "Attendance" } },
-			{ path: "exceptions", name: "exceptions", component: () => import("@/views/Exceptions.vue"), meta: { access: "team", title: "Exceptions" } },
-			{ path: "directory", name: "directory", component: () => import("@/views/Directory.vue"), meta: { access: "team", title: "Directory" } },
+			{ path: "directory", name: "directory", component: () => import("@/views/Directory.vue"), meta: { access: "staff", title: "Directory" } },
 			{ path: "hr", name: "hr", component: () => import("@/views/HrDashboard.vue"), meta: { access: "hr", title: "HR dashboard" } },
+			{ path: "check-in-report", name: "check-in-report", component: () => import("@/views/CheckinReport.vue"), meta: { access: "report", title: "Check-in report" } },
 			{ path: "hr/shifts", name: "hr-shifts", component: () => import("@/views/ShiftPlanner.vue"), meta: { access: "hr", title: "Shift planner" } },
 			{ path: "hr/salary/:employee", name: "hr-salary", component: () => import("@/views/SalarySlips.vue"), props: true, meta: { access: "hr", title: "Salary slips" } },
 			{ path: "profile", name: "profile", component: () => import("@/views/Profile.vue"), meta: { title: "Profile" } },
@@ -68,8 +70,11 @@ router.beforeEach(async (to) => {
 		if (to.name === "home" && session.isHr) return { name: "hr" }
 		return { name: "no-employee" }
 	}
+	// any active employee, or an HR/admin account without an employee record
+	if (access === "staff" && !session.isEmployee && !session.isHr) return { name: "no-employee" }
 	if (access === "team" && !session.hasTeamAccess) return { name: "forbidden" }
 	if (access === "hr" && !session.isHr) return { name: "forbidden" }
+	if (access === "report" && !session.canViewCheckinReport) return { name: "forbidden" }
 	return true
 })
 

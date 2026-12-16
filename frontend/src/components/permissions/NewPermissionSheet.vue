@@ -143,7 +143,7 @@ const hint = computed(() => PERMISSION_TYPES.find((t) => t.value === kind.value)
 				<p class="mt-1.5 text-[13px] text-ink-500">{{ hint }}</p>
 			</div>
 
-			<div class="grid gap-3" :class="kind === 'Leave' ? 'grid-cols-2' : 'grid-cols-1'">
+			<div class="grid grid-cols-1 gap-3" :class="kind === 'Leave' ? 'xs:grid-cols-2' : ''">
 				<label><span class="label">{{ kind === "Leave" ? "From" : "Date" }}</span><input v-model="fromDate" type="date" class="field" :min="isoDate(new Date())" required /></label>
 				<label v-if="kind === 'Leave'"><span class="label">To</span><input v-model="toDate" type="date" class="field" :min="fromDate" required /></label>
 			</div>

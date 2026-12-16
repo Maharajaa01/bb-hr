@@ -124,6 +124,7 @@ describe("Dashboard", () => {
 		expect(text).toContain("4h 30m")
 		expect(text).toContain("Check Out")
 		expect(text).toContain("December 2026")
+		expect(text).not.toContain("68h 30m")
 		expect(text).toContain("November 2026")
 		expect(text).toContain("Christmas")
 

@@ -16,6 +16,8 @@ export const useSession = defineStore("session", () => {
 	const isManager = computed(() => !!info.value?.roles?.is_manager)
 	const isHr = computed(() => !!info.value?.roles?.is_hr)
 	const hasTeamAccess = computed(() => isManager.value || isHr.value)
+	const canViewCheckinReport = computed(() => !!info.value?.roles?.checkin_report)
+	const canMarkCheckin = computed(() => !!info.value?.roles?.manual_checkin)
 	const displayName = computed(() => employee.value?.employee_name || user.value?.full_name || "")
 
 	async function load(force = false): Promise<void> {
@@ -43,5 +45,5 @@ export const useSession = defineStore("session", () => {
 		window.location.replace("/bbhr/login")
 	}
 
-	return { info, loaded, user, employee, isLoggedIn, isEmployee, isManager, isHr, hasTeamAccess, displayName, load, login, logout }
+	return { info, loaded, user, employee, isLoggedIn, isEmployee, isManager, isHr, hasTeamAccess, canViewCheckinReport, canMarkCheckin, displayName, load, login, logout }
 })

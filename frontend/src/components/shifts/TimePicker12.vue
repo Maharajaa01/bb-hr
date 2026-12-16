@@ -28,24 +28,24 @@ const id = `tp-${Math.random().toString(36).slice(2, 8)}`
 	<fieldset class="rounded-2xl border border-ink-200 bg-white p-3">
 		<legend class="sr-only">{{ props.label }}</legend>
 		<p class="mb-2 text-[13px] font-medium text-ink-500" aria-hidden="true">{{ props.label }}</p>
-		<div class="flex items-center gap-1.5">
+		<div class="flex min-w-0 items-center gap-1.5">
 			<label :for="`${id}-h`" class="sr-only">{{ props.label }} hour</label>
-			<select :id="`${id}-h`" class="field tabular h-12 w-[4.5rem] px-2 text-center text-lg font-semibold" :value="parts.hour" @change="set({ hour: +($event.target as HTMLSelectElement).value })">
+			<select :id="`${id}-h`" class="field tabular h-12 w-[4.5rem] min-w-0 shrink px-2 text-center text-lg font-semibold" :value="parts.hour" @change="set({ hour: +($event.target as HTMLSelectElement).value })">
 				<option v-for="h in HOURS" :key="h" :value="h">{{ h }}</option>
 			</select>
 			<span class="text-lg font-semibold text-ink-400" aria-hidden="true">:</span>
 			<label :for="`${id}-m`" class="sr-only">{{ props.label }} minutes</label>
-			<select :id="`${id}-m`" class="field tabular h-12 w-[4.5rem] px-2 text-center text-lg font-semibold" :value="parts.minute" @change="set({ minute: +($event.target as HTMLSelectElement).value })">
+			<select :id="`${id}-m`" class="field tabular h-12 w-[4.5rem] min-w-0 shrink px-2 text-center text-lg font-semibold" :value="parts.minute" @change="set({ minute: +($event.target as HTMLSelectElement).value })">
 				<option v-for="m in minutes" :key="m" :value="m">{{ String(m).padStart(2, "0") }}</option>
 			</select>
-			<div class="ml-auto inline-flex rounded-xl bg-ink-100 p-1" role="radiogroup" :aria-label="`${props.label} AM or PM`">
+			<div class="ml-auto inline-flex shrink-0 rounded-xl bg-ink-100 p-1" role="radiogroup" :aria-label="`${props.label} AM or PM`">
 				<button
 					v-for="x in ['AM', 'PM'] as const"
 					:key="x"
 					type="button"
 					role="radio"
 					:aria-checked="parts.meridiem === x"
-					class="h-10 rounded-lg px-3 text-sm font-bold transition"
+					class="h-10 rounded-lg px-2.5 text-sm xs:px-3 font-bold transition"
 					:class="parts.meridiem === x ? 'bg-brand-500 text-white shadow-sm' : 'text-ink-500 hover:text-ink-800'"
 					@click="set({ meridiem: x })"
 				>

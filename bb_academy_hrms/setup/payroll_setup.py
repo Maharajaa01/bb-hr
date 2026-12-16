@@ -24,10 +24,12 @@ SUNDAY_OFF = "sunday_off"
 NO_WEEKLY_OFF = "no_weekly_off"
 SUNDAY_ONLY = "sunday_only"
 SATURDAY_ONLY = "saturday_only"
+MON_TUE_ONLY = "mon_tue_only"
 HOLIDAY_LISTS = {
 	NO_WEEKLY_OFF: ("BBA 2026 - No Weekly Off", None),
 	SUNDAY_ONLY: ("BBA 2026 - Sunday Only Staff", {6}),
 	SATURDAY_ONLY: ("BBA 2026 - Saturday Only Staff", {5}),
+	MON_TUE_ONLY: ("BBA 2026 - Monday & Tuesday Staff", {0, 1}),
 }
 
 # Salary structures
@@ -39,45 +41,46 @@ STIPEND = "BBA Internship Stipend"
 # (employee, structure, base, variable, segments, holiday list, monthly off leave)
 # base = monthly salary / per-day rate / monthly stipend. For SPLIT, variable = morning share.
 # segments = work timings as (in, out) pairs; the shift spans first-in to last-out.
+# IDs and timings follow management's final sheet (Dec 2026), applied by staff_timings_2026_12.py.
 STAFF = [
 	# --- Posting Staff ---
-	("HR-EMP-00002", MONTHLY, 30000, 0, [("07:00", "10:15"), ("16:30", "21:45")], SUNDAY_OFF, 0),  # Preethi
-	("HR-EMP-00042", MONTHLY, 22000, 0, [("09:15", "12:30"), ("16:45", "22:00")], SUNDAY_OFF, 0),  # Priyadharshini
-	("HR-EMP-00003", MONTHLY, 19000, 0, [("06:00", "09:15"), ("16:30", "21:45")], NO_WEEKLY_OFF, 0),  # Snega
-	("HR-EMP-00007", MONTHLY, 18000, 0, [("05:45", "07:30"), ("09:45", "11:15"), ("16:30", "21:45")], NO_WEEKLY_OFF, 0),  # Roja
-	("HR-EMP-00006", MONTHLY, 18000, 0, [("05:45", "07:45"), ("09:30", "12:30"), ("18:30", "22:00")], NO_WEEKLY_OFF, 1),  # Madhumidha
-	("HR-EMP-00008", MONTHLY, 18000, 0, [("05:45", "09:00"), ("16:30", "21:45")], NO_WEEKLY_OFF, 1),  # Saranya
-	("HR-EMP-00013", MONTHLY, 12500, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 1),  # Veeraselvi
-	("HR-EMP-00032", MONTHLY, 5000, 0, [("08:45", "12:15")], NO_WEEKLY_OFF, 0),  # Munishgeetha
-	("HR-EMP-00010", MONTHLY, 11000, 0, [("17:45", "22:00")], NO_WEEKLY_OFF, 1),  # Logeshwari
-	("HR-EMP-00009", MONTHLY, 17000, 0, [("05:45", "08:00"), ("17:00", "22:15")], NO_WEEKLY_OFF, 1),  # Poovizhi
-	("HR-EMP-00012", MONTHLY, 11000, 0, [("16:45", "21:45")], NO_WEEKLY_OFF, 1),  # Raghavi
+	("BB-005", MONTHLY, 30000, 0, [("07:00", "10:15"), ("16:30", "21:45")], SUNDAY_OFF, 0),  # Preethi
+	("BB-048", MONTHLY, 22000, 0, [("06:00", "07:30"), ("09:30", "11:15"), ("16:45", "22:00")], SUNDAY_OFF, 0),  # Priyadharshini
+	("BB-107", MONTHLY, 19000, 0, [("06:00", "09:15"), ("16:30", "21:45")], NO_WEEKLY_OFF, 0),  # Snega
+	("BB-121", MONTHLY, 18000, 0, [("05:45", "07:30"), ("09:45", "11:15"), ("16:30", "21:45")], NO_WEEKLY_OFF, 0),  # Roja
+	("BB-112", MONTHLY, 18000, 0, [("05:45", "07:45"), ("09:30", "12:30"), ("18:15", "21:45")], NO_WEEKLY_OFF, 1),  # Madhumidha
+	("BB-094", MONTHLY, 18000, 0, [("16:30", "21:45")], NO_WEEKLY_OFF, 1),  # Saranya
+	("BB-123", MONTHLY, 12500, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 1),  # Veeraselvi
+	("BB-081", MONTHLY, 5000, 0, [("08:45", "12:15")], NO_WEEKLY_OFF, 0),  # Munishgeetha
+	("BB-083", MONTHLY, 11000, 0, [("17:45", "22:00")], NO_WEEKLY_OFF, 1),  # Logeshwari
+	("BB-117", MONTHLY, 17000, 0, [("05:45", "08:30"), ("16:45", "22:30")], NO_WEEKLY_OFF, 1),  # Poovizhi
+	("BB-141", MONTHLY, 11000, 0, [("16:45", "21:45")], NO_WEEKLY_OFF, 1),  # Raghavi
 	# --- Permanent Staff: per-day subject teachers ---
-	("HR-EMP-00025", PER_DAY, 2000, 0, [("15:00", "18:30")], SUNDAY_ONLY, 0),  # Mageshwari (Physics)
-	("HR-EMP-00026", PER_DAY, 2000, 0, [("15:45", "19:15")], SUNDAY_ONLY, 0),  # Geetha (Chemistry)
-	("HR-EMP-00027", PER_DAY, 1700, 0, [("16:30", "20:00")], SUNDAY_ONLY, 0),  # Navya (Biology)
-	("HR-EMP-00052", PER_DAY, 2000, 0, [("16:30", "20:00")], SUNDAY_ONLY, 0),  # Suganya (C.Sci)
-	("HR-EMP-00023", PER_DAY, 1500, 0, [("18:00", "21:30")], SATURDAY_ONLY, 0),  # Sugaranjani (Science)
-	("HR-EMP-00018", PER_DAY, 1500, 0, [("18:45", "20:45")], SATURDAY_ONLY, 0),  # Yeshwanthi (Social)
+	("BB-162", PER_DAY, 2000, 0, [("15:00", "18:30")], SUNDAY_ONLY, 0),  # Mageshwari (Physics)
+	("BB-164", PER_DAY, 2000, 0, [("15:45", "19:15")], SUNDAY_ONLY, 0),  # Geetha (Chemistry)
+	("BB-022", PER_DAY, 1700, 0, [("16:30", "20:00")], SUNDAY_ONLY, 0),  # Navya (Biology)
+	("BB-163", PER_DAY, 2000, 0, [("16:30", "20:00")], SUNDAY_ONLY, 0),  # Suganya (C.Sci)
+	("BB-159", PER_DAY, 1500, 0, [("18:00", "21:30")], SATURDAY_ONLY, 0),  # Sugaranjani (Science)
+	("BB-152", PER_DAY, 1500, 0, [("18:45", "20:45")], SATURDAY_ONLY, 0),  # Yeshwanthi (Social)
 	# HR-EMP-00053 Nathiya (Accounts, Mon & Tue, Rs.1000/day) is skipped: status Left since 2026-09-10.
 	# --- Permanent Staff: monthly ---
-	("HR-EMP-00011", SPLIT, 11000, 4000, [("05:45", "07:15"), ("18:15", "21:45")], NO_WEEKLY_OFF, 0),  # Anusha: 4000 + 7000
+	("BB-129", SPLIT, 11000, 4000, [("05:45", "07:15"), ("18:15", "21:45")], NO_WEEKLY_OFF, 0),  # Anusha: 4000 + 7000
 	("HR-EMP-00043", MONTHLY, 8500, 0, [("16:15", "21:15")], NO_WEEKLY_OFF, 0),  # Padmavathy
-	("HR-EMP-00014", MONTHLY, 15000, 0, [("18:15", "21:45")], NO_WEEKLY_OFF, 0),  # Sharulakshmi
-	("HR-EMP-00017", MONTHLY, 16000, 0, [("06:00", "09:15"), ("16:30", "21:45")], NO_WEEKLY_OFF, 0),  # Sandhiya
-	("HR-EMP-00015", MONTHLY, 11000, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Chithra
-	("HR-EMP-00022", MONTHLY, 7000, 0, [("18:15", "21:45")], NO_WEEKLY_OFF, 0),  # Sakthi Priya
-	("HR-EMP-00016", MONTHLY, 11000, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Krithika R
-	("HR-EMP-00033", MONTHLY, 8000, 0, [("06:00", "07:30")], SUNDAY_OFF, 0),  # Vinodhini (figure to verify)
-	("HR-EMP-00031", MONTHLY, 4000, 0, [("06:00", "07:30")], NO_WEEKLY_OFF, 0),  # Jeevitha
+	("BB-086", MONTHLY, 15000, 0, [("18:15", "21:45")], NO_WEEKLY_OFF, 0),  # Sharulakshmi
+	("BB-072", MONTHLY, 16000, 0, [("06:00", "09:15"), ("15:00", "21:45")], NO_WEEKLY_OFF, 0),  # Sandhiya
+	("BB-147", MONTHLY, 11000, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Chithra
+	("BB-158", MONTHLY, 7000, 0, [("18:15", "21:45")], NO_WEEKLY_OFF, 0),  # Sakthi Priya
+	("BB-148", MONTHLY, 11000, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Krithika R
+	("BB-172", MONTHLY, 8000, 0, [("06:00", "07:30")], SUNDAY_OFF, 0),  # Vinodhini (figure to verify)
+	("BB-173", MONTHLY, 4000, 0, [("05:45", "07:15")], NO_WEEKLY_OFF, 0),  # Jeevitha
 	("HR-EMP-00054", MONTHLY, 4000, 0, [("06:00", "07:30")], SUNDAY_OFF, 0),  # Monisha
 	# --- Internship ---
-	("HR-EMP-00038", STIPEND, 5000, 0, [("17:00", "21:30")], NO_WEEKLY_OFF, 0),  # Nivetha
-	("HR-EMP-00028", STIPEND, 6500, 0, [("18:00", "21:30")], NO_WEEKLY_OFF, 0),  # Deepika
-	("HR-EMP-00030", STIPEND, 7500, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Tamilarasi
+	("BB-181", STIPEND, 5000, 0, [("17:00", "21:30")], NO_WEEKLY_OFF, 0),  # Nivetha
+	("BB-168", STIPEND, 6500, 0, [("18:15", "21:45")], NO_WEEKLY_OFF, 0),  # Deepika
+	("BB-171", STIPEND, 7500, 0, [("16:15", "21:15")], NO_WEEKLY_OFF, 0),  # Tamilarasi
 	("HR-EMP-00035", STIPEND, 7500, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Kalaiarasi
-	("HR-EMP-00029", STIPEND, 7500, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Bouvaneshwari
-	("HR-EMP-00034", STIPEND, 9000, 0, [("06:15", "07:45"), ("16:30", "21:30")], SUNDAY_OFF, 0),  # Kreethika
+	("BB-170", STIPEND, 7500, 0, [("16:30", "21:30")], NO_WEEKLY_OFF, 0),  # Bouvaneshwari
+	("BB-174", STIPEND, 9000, 0, [("06:15", "07:45"), ("16:30", "21:30")], SUNDAY_OFF, 0),  # Kreethika
 ]
 
 COMPONENTS = [
@@ -233,7 +236,10 @@ def setup_monthly_off_leave():
 
 
 def shift_type_name(segments):
-	return "BBA " + " & ".join(f"{a}-{b}" for a, b in segments)
+	"""[("06:00", "07:30")] -> "BBA 6:00 AM - 7:30 AM" (same naming as the shift planner)."""
+	from bb_academy_hrms.api.shifts import shift_name_for, to_minutes
+
+	return shift_name_for(*[(to_minutes(a), to_minutes(b)) for a, b in segments])
 
 
 def setup_shift_type(segments):

@@ -11,7 +11,16 @@ export interface SessionInfo {
 		status: string
 		date_of_joining: string | null
 	} | null
-	roles?: { is_employee: boolean; is_manager: boolean; is_hr: boolean; team_size: number | null }
+	roles?: {
+		is_employee: boolean
+		is_manager: boolean
+		is_hr: boolean
+		team_size: number | null
+		/** Managing Director, HR Manager, System Manager */
+		checkin_report?: boolean
+		/** HR Manager, System Manager: may add a check-in manually */
+		manual_checkin?: boolean
+	}
 	today?: string
 	desk_access?: boolean
 }
@@ -59,17 +68,22 @@ export interface AttendanceStatus {
 		accuracy_tolerance: number
 		min_gap_seconds: number
 		/** Absent on servers that predate face check-in. */
-		face?: { enabled: boolean; liveness: boolean; enrolled: boolean }
+		face?: { enabled: boolean; liveness: boolean; enrolled: boolean; complete?: boolean }
 		locations: OfficeLocation[]
 	}
 }
 
+export type FaceSide = "left" | "right"
+
 export interface FaceChallenge {
 	enabled: boolean
 	token: string
-	direction: "left" | "right"
+	/** Head turns this scan must show, in order: both sides when enrolling (a complete scan), one at random for liveness. */
+	turns: FaceSide[]
 	liveness: boolean
 	enrolled: boolean
+	/** The enrolment already has its left and right views. */
+	complete: boolean
 	expires_in: number
 }
 
@@ -77,7 +91,7 @@ export interface FaceChallenge {
 export interface FaceScanResult {
 	token: string
 	front: string[]
-	turn: string[]
+	turns: Partial<Record<FaceSide, string[]>>
 	preview: string
 }
 
@@ -122,9 +136,23 @@ export interface SalarySlipRow {
 	salary_structure: string
 }
 
+export interface BreakdownCount {
+	count: number
+	with_permission: number
+	without_permission: number
+	minutes: number
+}
+
+export interface MonthBreakdown {
+	absent: BreakdownCount
+	late: BreakdownCount
+	early: BreakdownCount
+	between: BreakdownCount
+}
+
 export interface Dashboard {
 	today: AttendanceStatus
-	month: Summary & { month: string; working_days_so_far: number; holidays_so_far: number }
+	month: Summary & { month: string; working_days_so_far: number; holidays_so_far: number; breakdown: MonthBreakdown }
 	upcoming_holidays: Holiday[]
 	recent_slips: SalarySlipRow[]
 }
@@ -153,6 +181,12 @@ export interface AttendanceRow {
 	sessions: TeamSession[]
 	/** late arrival / early exit / away-in-between time that day, past time only */
 	gaps: AttendanceGap[]
+	/** present with no late / early exit / in between / missed shift */
+	perfect: boolean
+	/** absent, half day, or present with any of those */
+	imperfect: boolean
+	/** an approved permission request covers this day */
+	permission: boolean
 }
 
 export type GapKind = "late" | "early" | "between"
@@ -190,6 +224,8 @@ export interface AttendanceHistory {
 	session_summary: SessionSummary
 	/** days in the rows with each kind of gap */
 	gap_summary: Record<GapKind, number>
+	/** day counts over the rows: perfect vs imperfect, and why */
+	day_summary: { perfect: number; imperfect: number; late: number; absent: number; half_day: number; permission: number }
 	/** current and upcoming shift allocations */
 	shifts: PlannerShift[]
 	/** Employee's default shift, used by HRMS on days without an allocation */
@@ -346,24 +382,6 @@ export interface HrOverview {
 	}
 }
 
-export interface ExceptionRow {
-	employee: string
-	employee_name: string
-	department: string | null
-	date: string
-	kind: "Late Arrival" | "Missing Check-out" | "Not Marked" | "Absent"
-	detail: string
-	time: string | null
-}
-
-export interface ExceptionReport {
-	from_date: string
-	to_date: string
-	rows: ExceptionRow[]
-	counts: Record<string, number>
-	truncated?: boolean
-}
-
 export interface DirectoryRow {
 	name: string
 	employee_name: string
@@ -373,9 +391,12 @@ export interface DirectoryRow {
 	reports_to: string | null
 	reports_to_name: string | null
 	date_of_joining: string | null
-	cell_number?: string | null
+	/** Mobile number, visible to every directory viewer for the Call button. */
+	cell_number: string | null
 	company_email?: string | null
 	has_login?: boolean
+	/** Caller may open this employee's attendance (own record, their reports, or HR). */
+	can_view_attendance?: boolean
 }
 
 export interface Directory {
@@ -393,6 +414,8 @@ export interface PlannerShift {
 	/** "HH:MM", 24 h; end <= start means the shift runs past midnight */
 	start: string
 	end: string
+	/** working sessions: two for a split shift ("6:15 AM - 7:45 AM & 4:30 PM - 9:30 PM") */
+	sessions?: { start: string; end: string }[]
 	from_date: string
 	to_date: string | null
 }
@@ -483,4 +506,85 @@ export interface PermissionSummary {
 	month: string
 	totals: { absent_days: number; permitted_minutes: number; unpermitted_minutes: number } | null
 	days: PermissionDay[]
+}
+
+export interface SessionReportPerson {
+	employee: string
+	employee_name: string
+	designation: string | null
+	department: string | null
+	image: string | null
+	shifts: { start: string; end: string; shift_type: string }[]
+	first_in: string | null
+	/** how the counted check-in was made; null unless checked in */
+	source: CheckinSource | null
+	day_status: string
+	leave_type: string | null
+	holiday: string | null
+}
+
+export type CheckinSource = "Mobile" | "Biometric" | "Manual"
+
+export interface SessionReportGroup {
+	session: SessionKey
+	label: string
+	checked_in: SessionReportPerson[]
+	not_checked_in: SessionReportPerson[]
+	upcoming: SessionReportPerson[]
+	off: SessionReportPerson[]
+	by_source: Record<CheckinSource, number>
+}
+
+export interface SessionReport {
+	date: string
+	can_mark: boolean
+	sessions: SessionReportGroup[]
+	/** active employees with no shift that day (not in any session) */
+	no_shift: number
+}
+
+export interface BiometricPendingPerson {
+	employee: string
+	employee_name: string
+	designation: string | null
+	department: string | null
+	image: string | null
+	/** the user ID on the terminal (Attendance Device ID) */
+	device_id: string | null
+	date_of_joining: string | null
+	/** HR only */
+	cell_number: string | null
+	mobile_checkins: number
+	last_checkin: string | null
+}
+
+export interface BiometricUnregistered {
+	/** false when no biometric device is enabled; the list is then empty */
+	device: boolean
+	total: number
+	registered: number
+	employees: BiometricPendingPerson[]
+}
+
+export interface ManualCheckinResult {
+	ok: boolean
+	checkins: string[]
+	attendance: string | null
+	warning: string | null
+	message: string
+}
+
+// ---------------------------------------------------------------- company hierarchy
+export interface HierarchyRow {
+	name: string
+	employee_name: string
+	designation: string | null
+	image: string | null
+	/** Active employee this one sits under on the chart, or null. */
+	parent: string | null
+	/** Role shown on the chart, e.g. "Teaching Incharge 1". */
+	title: string | null
+	/** Box on the chart, e.g. "Subject Staffs"; siblings with the same group sit together. */
+	group_name: string | null
+	sort_order: number | null
 }

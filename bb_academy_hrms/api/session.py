@@ -3,6 +3,7 @@
 import frappe
 from frappe.utils import cint, today
 
+from bb_academy_hrms.api import checkin_report
 from bb_academy_hrms.utils import permissions as perm
 
 
@@ -35,6 +36,8 @@ def get_session():
 			"is_manager": bool(s.subordinates) or bool(s.is_manager),
 			"is_hr": s.is_hr,
 			"team_size": len(s.subordinates) if not s.is_hr else None,
+			"checkin_report": checkin_report.can_view(user),
+			"manual_checkin": checkin_report.can_mark(user),
 		},
 		"today": today(),
 		"desk_access": frappe.db.get_value("User", user, "user_type") == "System User",

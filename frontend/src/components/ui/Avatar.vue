@@ -5,7 +5,8 @@ import { computed, ref } from "vue"
 const props = withDefaults(defineProps<{ name?: string | null; image?: string | null; size?: "sm" | "md" | "lg" | "xl"; square?: boolean }>(), { size: "md" })
 const failed = ref(false)
 const initial = computed(() => {
-	const words = (props.name || "?").trim().split(/\s+/)
+	// letters only, so "K .Saranya" gives "S" rather than "."
+	const words = (props.name || "?").replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/)
 	const word = words.find((w) => w.length > 1) || words[0] || "?"
 	return word[0].toUpperCase()
 })

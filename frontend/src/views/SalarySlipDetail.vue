@@ -32,12 +32,11 @@ const pdf = computed(() => fileUrl("salary.download_salary_slip", { name: slipNa
 				<p class="relative text-[13px] text-ink-500">Net Pay</p>
 				<p class="tabular relative mt-0.5 text-3xl font-semibold text-brand-600">{{ formatMoney(data.rounded_total || data.net_pay, data.currency) }}</p>
 				<p v-if="data.total_in_words" class="relative mt-1 text-[13px] text-ink-500">{{ data.total_in_words }}</p>
-				<dl class="relative mt-4 grid grid-cols-3 gap-2 text-[13px]">
-					<div><dt class="text-ink-500">Working days</dt><dd class="tabular font-medium">{{ data.total_working_days }}</dd></div>
+				<dl class="relative mt-4 grid grid-cols-2 gap-2 text-[13px]">
 					<div><dt class="text-ink-500">Payment days</dt><dd class="tabular font-medium">{{ data.payment_days }}</dd></div>
 					<div><dt class="text-ink-500">Absent / LWP</dt><dd class="tabular font-medium">{{ data.absent_days }} / {{ data.leave_without_pay }}</dd></div>
-					<div class="col-span-3"><dt class="text-ink-500">Period</dt><dd class="font-medium">{{ formatDate(data.start_date) }} – {{ formatDate(data.end_date) }}</dd></div>
-					<div v-if="data.bank_name || data.bank_account_no" class="col-span-3"><dt class="text-ink-500">Bank</dt><dd class="font-medium">{{ [data.bank_name, data.bank_account_no].filter(Boolean).join(" · ") }}</dd></div>
+					<div class="col-span-2"><dt class="text-ink-500">Period</dt><dd class="font-medium">{{ formatDate(data.start_date) }} – {{ formatDate(data.end_date) }}</dd></div>
+					<div v-if="data.bank_name || data.bank_account_no" class="col-span-2"><dt class="text-ink-500">Bank</dt><dd class="font-medium">{{ [data.bank_name, data.bank_account_no].filter(Boolean).join(" · ") }}</dd></div>
 				</dl>
 			</section>
 			<AppButton :href="pdf" block class="hidden lg:inline-flex"><Download class="h-5 w-5" /> Download PDF</AppButton>

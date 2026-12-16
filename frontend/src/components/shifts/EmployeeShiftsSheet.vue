@@ -56,7 +56,7 @@ const first = computed(() => titleCase(props.employee?.employee_name ?? ""))
 			<template v-if="employee.shifts.length">
 				<section v-if="current.length">
 					<p class="label">Today · {{ current.length }} {{ current.length === 1 ? "shift" : "shifts" }}</p>
-					<div class="rounded-2xl bg-ink-50 p-3"><DayTimeline :items="current.map((s) => ({ start: s.start, end: s.end, label: s.shift_type }))" scale height="md" /></div>
+					<div class="rounded-2xl bg-ink-50 p-3"><DayTimeline :items="current.map((s) => ({ start: s.start, end: s.end, sessions: s.sessions, label: s.shift_type }))" scale height="md" /></div>
 				</section>
 
 				<section v-for="g in [{ k: 'now', l: 'Allocated shifts', items: current }, { k: 'next', l: 'Starting later', items: upcoming }].filter((x) => x.items.length)" :key="g.k">

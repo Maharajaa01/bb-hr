@@ -1,25 +1,31 @@
 <script setup lang="ts">
 /**
  * Face-lock style scan: a few frames looking straight, then a few while turning the head
- * the way the server asked. Only captures; the server enrols or matches the face.
+ * each way the server asked. Enrolling is a complete scan (front, left and right, all
+ * stored to verify later punches); a verification turns one side, chosen at random.
+ * Only captures; the server enrols or matches the face.
  */
 import { ArrowLeft, ArrowRight, RotateCcw, ScanFace, ShieldCheck } from "lucide-vue-next"
 import { computed, nextTick, onBeforeUnmount, ref } from "vue"
 
 import { ApiError, call } from "@/api/client"
-import type { FaceChallenge, FaceScanResult } from "@/api/types"
+import type { FaceChallenge, FaceScanResult, FaceSide } from "@/api/types"
 import Spinner from "@/components/ui/Spinner.vue"
 import { useCamera } from "@/composables/useCamera"
 
-const props = defineProps<{ enrolled: boolean }>()
+const props = withDefaults(defineProps<{ enrolled: boolean; complete?: boolean }>(), { complete: true })
+/** The next scan is a one-time complete scan: a first enrolment, or adding the side views to an older one. */
+const fullScan = computed(() => !props.enrolled || !props.complete)
 const scan = defineModel<FaceScanResult | null>({ required: true })
 
 const video = ref<HTMLVideoElement | null>(null)
 const camera = useCamera(video)
 
-type Phase = "idle" | "preparing" | "front" | "turn" | "done"
+type Phase = "idle" | "preparing" | "front" | "turn" | "recenter" | "done"
 const phase = ref<Phase>("idle")
-const direction = ref<"left" | "right">("left")
+const direction = ref<FaceSide>("left")
+/** Position of the current turn among the turns asked for, for "1 of 2". */
+const step = ref({ at: 0, of: 0 })
 const countdown = ref(0)
 const error = ref<string | null>(null)
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
@@ -28,10 +34,11 @@ let cancelled = false
 const FRONT_FRAMES = 3
 // spread over ~3 s so slower turns are still caught; the server keeps the most-turned frame
 const TURN_AT_MS = [700, 1200, 1700, 2200, 2700, 3200]
+const RECENTER_MS = 1500
 const SNAP = { maxSize: 480, quality: 0.85 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const busy = computed(() => ["preparing", "front", "turn"].includes(phase.value))
+const busy = computed(() => ["preparing", "front", "turn", "recenter"].includes(phase.value))
 
 const instruction = computed(() => {
 	switch (phase.value) {
@@ -40,7 +47,9 @@ const instruction = computed(() => {
 		case "front":
 			return countdown.value > 0 ? `Look straight at the camera · ${countdown.value}` : "Hold still…"
 		case "turn":
-			return `Slowly turn your head to the ${direction.value}`
+			return `Slowly turn your head to the ${direction.value}` + (step.value.of > 1 ? ` · ${step.value.at} of ${step.value.of}` : "")
+		case "recenter":
+			return "Now look straight at the camera again"
 	}
 	return ""
 })
@@ -58,6 +67,7 @@ async function waitForVideo() {
 }
 
 async function start() {
+	if (busy.value) return
 	cancelled = false
 	error.value = null
 	scan.value = null
@@ -65,7 +75,6 @@ async function start() {
 	try {
 		const challenge = await call<FaceChallenge>("face.challenge", {}, { method: "POST" })
 		if (!challenge.enabled || !challenge.token) throw new Error("Face verification is turned off. Reload the page.")
-		direction.value = challenge.direction
 		if (!(await camera.start())) {
 			phase.value = "idle"
 			return
@@ -84,20 +93,30 @@ async function start() {
 			await sleep(250)
 		}
 
-		const turn: string[] = []
-		if (challenge.liveness) {
+		const turns: FaceScanResult["turns"] = {}
+		const sides = challenge.turns ?? []
+		for (const [i, side] of sides.entries()) {
+			if (i > 0) {
+				phase.value = "recenter"
+				await sleep(RECENTER_MS)
+				if (cancelled) return
+			}
+			direction.value = side
+			step.value = { at: i + 1, of: sides.length }
 			phase.value = "turn"
+			const frames: string[] = []
 			let elapsed = 0
 			for (const at of TURN_AT_MS) {
 				await sleep(at - elapsed)
 				elapsed = at
 				if (cancelled) return
-				turn.push(snap())
+				frames.push(snap())
 			}
+			turns[side] = frames
 		}
 
 		camera.stop()
-		scan.value = { token: challenge.token, front, turn, preview: front[0] }
+		scan.value = { token: challenge.token, front, turns, preview: front[0] }
 		phase.value = "done"
 		// the server forgets the challenge after `expires_in`; ask for a fresh scan a little before
 		clearTimeout(expiryTimer)
@@ -123,7 +142,7 @@ onBeforeUnmount(() => {
 	clearTimeout(expiryTimer)
 })
 
-defineExpose({ reset })
+defineExpose({ reset, start, busy })
 </script>
 
 <template>
@@ -149,8 +168,8 @@ defineExpose({ reset })
 				<ScanFace class="h-5 w-5" />
 			</span>
 			<div class="min-w-0 flex-1 text-[14px]">
-				<p class="truncate font-medium" :class="scan ? 'text-success' : ''">
-					{{ scan ? "Face scanned" : props.enrolled ? "Face check required" : "Set up face check-in" }}
+				<p class="font-medium leading-snug" :class="scan ? 'text-success' : ''">
+					{{ scan ? "Face scanned" : !props.enrolled ? "Set up face check-in" : fullScan ? "Complete your face scan" : "Face check required" }}
 				</p>
 				<p class="text-[13px]" :class="error || camera.error.value ? 'text-danger' : 'text-ink-500'">
 					{{
@@ -158,9 +177,11 @@ defineExpose({ reset })
 						camera.error.value?.message ??
 						(scan
 							? "Ready — you can confirm now"
-							: props.enrolled
-								? "Scan your face to confirm it's you"
-								: "First time only: we'll save your face to recognise you next time")
+							: !props.enrolled
+								? "First time only: we'll scan your face from the front, left and right to recognise you next time"
+								: fullScan
+									? "One time: we'll add your left and right side views, then check your face as usual"
+									: "Scan your face to confirm it's you")
 					}}
 				</p>
 			</div>
@@ -170,7 +191,7 @@ defineExpose({ reset })
 			</button>
 			<Spinner v-else-if="phase === 'preparing'" class="h-5 w-5 shrink-0 text-brand-500" />
 		</div>
-		<p v-if="!props.enrolled && !scan && !busy" class="mt-2 flex items-start gap-1.5 text-[12px] text-ink-500">
+		<p v-if="fullScan && !scan && !busy" class="mt-2 flex items-start gap-1.5 text-[12px] text-ink-500">
 			<ShieldCheck class="mt-px h-3.5 w-3.5 shrink-0" />Your face data is stored privately and only used to verify your punches. HR can reset it.
 		</p>
 	</div>

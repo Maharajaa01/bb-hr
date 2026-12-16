@@ -5,16 +5,28 @@ user cannot open, but the checks in this module are what actually enforce it.
 
 Scopes
   * Employee          - their own records only.
-  * Reporting Manager - anyone below them in the Employee `reports_to` tree
-                        (attendance, holidays, directory). Never salary.
+  * Approver          - employee whose designation is in APPROVER_DESIGNATIONS
+                        (MD, Senior Manager, Manager): every employee's
+                        attendance and leave / permission approvals. Never salary.
   * HR administrator  - HR Manager, HR User or System Manager: every employee,
                         including salary slips.
+
+Employee `reports_to` grants nothing: BB Academy does not maintain it, and only
+HR and the approver designations decide requests.
+
+Private employees (designation in PRIVATE_DESIGNATIONS, i.e. the Managing Director)
+are left out of everyone's attendance views except their own and those of
+Administrator / System Manager. `hidden_employees` lists them for a viewer.
 """
 
 import frappe
 from frappe import _
 
 HR_ROLES = ("HR Manager", "HR User", "System Manager")
+PRIVATE_DESIGNATIONS = ("Managing Director",)
+SEES_PRIVATE_ROLES = ("System Manager",)
+# Besides HR, only these designations approve requests and see the team views.
+APPROVER_DESIGNATIONS = ("Managing Director", "Senior Manager", "Manager")
 
 
 def is_hr(user=None):
@@ -74,27 +86,46 @@ def require_employee(user=None):
 	return emp
 
 
-def get_subordinates(employee):
-	"""Every employee below `employee` in the reports_to tree (direct and indirect)."""
-	if not employee:
-		return []
-	row = frappe.db.get_value("Employee", employee, ["lft", "rgt"], as_dict=True)
-	if not row or not row.lft or not row.rgt or row.rgt - row.lft <= 1:
-		# fall back to direct reports if the nested set has not been rebuilt
-		return frappe.get_all(
-			"Employee", filters={"reports_to": employee}, pluck="name", ignore_permissions=True
-		)
-	return frappe.get_all(
-		"Employee",
-		filters={"lft": [">", row.lft], "rgt": ["<", row.rgt]},
-		pluck="name",
-		ignore_permissions=True,
+def is_approver_employee(emp):
+	"""An active employee whose designation makes them an approver for everyone."""
+	designation = ((emp and emp.designation) or "").strip().lower()
+	return bool(
+		emp and emp.status == "Active" and designation in {d.lower() for d in APPROVER_DESIGNATIONS}
 	)
 
 
 def is_manager(user=None):
-	emp = get_employee_for_user(user)
-	return bool(emp and frappe.db.exists("Employee", {"reports_to": emp.name, "status": "Active"}))
+	return is_approver_employee(get_employee_for_user(user))
+
+
+def _everyone_but(own, hidden):
+	return frappe.get_all(
+		"Employee",
+		filters={"status": "Active", "name": ["not in", [own, *hidden]]},
+		pluck="name",
+		order_by="employee_name asc",
+		ignore_permissions=True,
+	)
+
+
+def hidden_employees(user=None, own=None):
+	"""Employee ids whose attendance this user may not see (never their own record)."""
+	user = user or frappe.session.user
+	if user == "Administrator" or set(frappe.get_roles(user)) & set(SEES_PRIVATE_ROLES):
+		return []
+	if own is None:
+		emp = get_employee_for_user(user)
+		own = emp.name if emp else None
+	return [
+		e
+		for e in frappe.get_all(
+			"Employee",
+			filters={"designation": ["in", PRIVATE_DESIGNATIONS]},
+			pluck="name",
+			ignore_permissions=True,
+		)
+		if e != own
+	]
 
 
 def scope(user=None):
@@ -102,14 +133,17 @@ def scope(user=None):
 	user = user or frappe.session.user
 	emp = get_employee_for_user(user)
 	hr = is_hr(user)
-	subordinates = [] if hr or not emp else get_subordinates(emp.name)
+	hidden = hidden_employees(user, own=emp.name if emp else "")
+	approver = is_approver_employee(emp)
+	subordinates = _everyone_but(emp.name, hidden) if approver and not hr else []
 	return frappe._dict(
 		user=user,
 		employee=emp,
 		is_hr=hr,
-		is_manager=bool(subordinates) or (hr and bool(emp) and is_manager(user)),
+		is_manager=approver,
 		subordinates=subordinates,
 		employees=None if hr else ([emp.name] if emp else []) + subordinates,
+		hidden=hidden,
 	)
 
 
@@ -126,9 +160,11 @@ def assert_can_view(employee, user=None, salary=False):
 	if not employee or not frappe.db.exists("Employee", employee):
 		frappe.throw(_("Employee not found."), frappe.DoesNotExistError)
 	s = scope(user)
+	own = s.employee and s.employee.name == employee
+	if not salary and employee in s.hidden:
+		frappe.throw(_("You are not allowed to view this employee's records."), frappe.PermissionError)
 	if s.is_hr:
 		return s
-	own = s.employee and s.employee.name == employee
 	if salary:
 		if own:
 			return s
@@ -146,5 +182,29 @@ def require_team_access(user=None):
 	"""Managers and HR only. Returns the scope."""
 	s = scope(user)
 	if not (s.is_hr or s.subordinates):
-		frappe.throw(_("This view is for reporting managers and HR."), frappe.PermissionError)
+		frappe.throw(_("This view is for HR and management."), frappe.PermissionError)
 	return s
+
+
+# Desk: keep private employees' Attendance and Employee Checkin out of lists,
+# reports built on them and direct links, for everyone who may not see them.
+def private_attendance_query(user=None, doctype=None):
+	hidden = hidden_employees(user)
+	if not hidden:
+		return ""
+	table = f"`tab{doctype or 'Attendance'}`"
+	return f"{table}.employee not in ({', '.join(frappe.db.escape(e) for e in hidden)})"
+
+
+def attendance_query(user=None, doctype=None):
+	return private_attendance_query(user, "Attendance")
+
+
+def checkin_query(user=None, doctype=None):
+	return private_attendance_query(user, "Employee Checkin")
+
+
+def private_attendance_has_permission(doc, ptype=None, user=None, debug=False):
+	if doc.get("employee") and doc.employee in hidden_employees(user):
+		return False
+	return None

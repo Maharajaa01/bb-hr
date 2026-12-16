@@ -25,7 +25,6 @@ const setupIssues = computed(() => {
 	const out: { text: string; href: string }[] = []
 	if (s.geofence && !s.office_locations) out.push({ text: "No office location configured - every check-in will be refused.", href: "/app/bb-hr-settings" })
 	if (s.employees_without_user) out.push({ text: `${s.employees_without_user} active employees have no login linked, so they cannot use BB HRMS.`, href: "/app/employee?status=Active&user_id=%5B%22is%22%2C%22not%20set%22%5D" })
-	if (s.employees_without_manager) out.push({ text: `${s.employees_without_manager} active employees have no Reports To, so no manager sees them.`, href: "/app/employee?status=Active&reports_to=%5B%22is%22%2C%22not%20set%22%5D" })
 	return out
 })
 </script>
@@ -63,8 +62,8 @@ const setupIssues = computed(() => {
 				</div>
 			</section>
 
-			<div class="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-				<section class="card p-5">
+			<div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+				<section class="card min-w-0 p-4 sm:p-5">
 					<div class="mb-1 flex items-baseline justify-between">
 						<h2 class="section-title">Present per day</h2>
 						<button class="text-sm font-medium text-ink-500 hover:text-ink-800" @click="showTable = !showTable">{{ showTable ? "Chart" : "Table" }}</button>
@@ -76,7 +75,7 @@ const setupIssues = computed(() => {
 							<div
 								v-for="(t, i) in data.trend"
 								:key="t.date"
-								class="group relative flex h-full flex-1 items-end"
+								class="group relative flex h-full min-w-0 flex-1 items-end"
 								@mouseenter="hovered = i"
 								@mouseleave="hovered = null"
 								@focus="hovered = i"
@@ -84,14 +83,14 @@ const setupIssues = computed(() => {
 								tabindex="0"
 							>
 								<div class="w-full rounded-t-[4px] transition-colors" :class="hovered === i ? 'bg-brand-700' : 'bg-brand-500'" :style="{ height: `${(t.present / maxTrend) * 100}%`, minHeight: t.present ? '4px' : '0' }" />
-								<div v-if="hovered === i" class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-max -translate-x-1/2 rounded-xl bg-brand-800 px-3 py-2 text-xs text-white shadow-lift">
+								<div v-if="hovered === i" class="pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-[16rem] rounded-xl bg-brand-800 px-3 py-2 text-xs text-white shadow-lift" :class="i < 3 ? 'left-0' : i > data.trend.length - 4 ? 'right-0' : 'left-1/2 -translate-x-1/2'">
 									<p class="font-semibold">{{ formatDate(t.date, { weekday: true, year: false }) }}</p>
 									<p>Present {{ t.present }} · Absent {{ t.absent }} · Leave {{ t.on_leave }}</p>
 								</div>
 							</div>
 						</div>
 						<div class="mt-1.5 flex gap-[2px] text-center text-[10px] text-ink-400">
-							<span v-for="(t, i) in data.trend" :key="t.date" class="flex-1">{{ i % 2 === 0 ? weekday(t.date)[0] + t.date.slice(8) : "" }}</span>
+							<span v-for="(t, i) in data.trend" :key="t.date" class="relative h-3.5 min-w-0 flex-1"><span v-if="i % 2 === 0" class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{{ weekday(t.date)[0] + t.date.slice(8) }}</span></span>
 						</div>
 					</div>
 					<table v-else class="w-full text-sm">
@@ -102,7 +101,7 @@ const setupIssues = computed(() => {
 					</table>
 				</section>
 
-				<section class="card p-5">
+				<section class="card min-w-0 p-4 sm:p-5">
 					<h2 class="section-title mb-4">By department today</h2>
 					<ul class="space-y-3">
 						<li v-for="d in data.departments" :key="d.department">
@@ -113,8 +112,8 @@ const setupIssues = computed(() => {
 				</section>
 			</div>
 
-			<section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				<RouterLink v-for="l in [{ to: '/hr/shifts', t: 'Shift planner', d: 'Allocate and edit shift timings' }, { to: '/team', t: 'Company attendance', d: 'Who is in, by person' }, { to: '/exceptions', t: 'Exceptions', d: 'Late, missing check-outs, unmarked' }, { to: '/directory', t: 'Directory', d: 'Employees, contacts, payslips' }]" :key="l.to" :to="l.to" class="card flex items-center gap-3 p-4 hover:border-brand-300">
+			<section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+				<RouterLink v-for="l in [{ to: '/hr/shifts', t: 'Shift planner', d: 'Allocate and edit shift timings' }, { to: '/team', t: 'Company attendance', d: 'Who is in, by person' }, { to: '/directory', t: 'Directory', d: 'Employees, contacts, payslips' }]" :key="l.to" :to="l.to" class="card flex items-center gap-3 p-4 hover:border-brand-300">
 					<span class="flex-1"><span class="block font-semibold">{{ l.t }}</span><span class="text-sm text-ink-500">{{ l.d }}</span></span>
 					<ChevronRight class="h-5 w-5 text-ink-300" />
 				</RouterLink>

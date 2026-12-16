@@ -2,33 +2,32 @@
 import {
 	Briefcase,
 	CalendarCheck,
-	CalendarDays,
 	CalendarX,
-	ChevronRight,
 	Clock,
 	Clock4,
+	Coffee,
 	Fingerprint,
-	IndianRupee,
+	LogOut,
 	MoreHorizontal,
 	PartyPopper,
-	Timer,
+	ScrollText,
 } from "lucide-vue-next"
-import { computed, ref, watch } from "vue"
+import { type Component, computed, ref, watch } from "vue"
 
 import { call } from "@/api/client"
 import type { AttendanceHistory, Dashboard } from "@/api/types"
 import AttendanceCalendar from "@/components/AttendanceCalendar.vue"
+import BiometricPendingCard from "@/components/BiometricPendingCard.vue"
 import AppBar from "@/components/ui/AppBar.vue"
 import Avatar from "@/components/ui/Avatar.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
-import MaskedAmount from "@/components/ui/MaskedAmount.vue"
 import QuickLinkTile, { type QuickLinkTone } from "@/components/ui/QuickLinkTile.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
 import StatTile from "@/components/ui/StatTile.vue"
 import StatusBadge from "@/components/ui/StatusBadge.vue"
 import { useNav } from "@/composables/useNav"
 import { useResource } from "@/composables/useResource"
-import { formatDate, formatHours, formatMoney, formatTime, greeting, isoDate, monthLabel, ordinalDate, titleCase } from "@/lib/format"
+import { formatDate, formatHours, formatTime, greeting, isoDate, ordinalDate, titleCase } from "@/lib/format"
 import { useSession } from "@/stores/session"
 import { useUi } from "@/stores/ui"
 
@@ -53,19 +52,21 @@ const TILE_TONES: Record<string, QuickLinkTone> = {
 	"/salary": "brand",
 	"/permissions": "warning",
 	"/holidays": "lavender",
+	"/hierarchy": "lavender",
 	"/directory": "brand",
 	"/team": "success",
 	"/approvals": "warning",
-	"/exceptions": "danger",
 	"/hr": "lavender",
 	"/hr/shifts": "brand",
 }
 
-const tiles = computed(() =>
-	items.value
+type Tile = { to: string; label: string; icon: Component; tone: QuickLinkTone }
+const tiles = computed<Tile[]>(() => [
+	...items.value
 		.filter((i) => i.to !== "/" && i.to !== "/profile")
-		.map((i) => ({ ...i, tone: TILE_TONES[i.to] ?? "brand" })),
-)
+		.map((i) => ({ to: i.to, label: i.label, icon: i.icon, tone: TILE_TONES[i.to] ?? "brand" })),
+	{ to: "/salary-rules", label: "Salary Rules", icon: ScrollText, tone: "warning" },
+])
 
 const today = computed(() => data.value?.today)
 const checkedIn = computed(() => !!today.value?.checked_in)
@@ -102,7 +103,7 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 							<p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 truncate text-[13px] text-white/85">
 								<Briefcase class="h-3.5 w-3.5 shrink-0" />
 								<span class="truncate">{{ titleCase(session.employee?.designation) || "Employee" }}</span>
-								<span v-if="departmentName" class="hidden text-white/65 sm:inline">· {{ departmentName }}</span>
+								<span v-if="departmentName" class="hidden min-w-0 max-w-full truncate text-white/65 sm:inline">· {{ departmentName }}</span>
 							</p>
 						</div>
 						<StatusBadge v-if="todayStatus" :status="todayStatus" class="shrink-0 self-start lg:hidden" />
@@ -119,18 +120,18 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 							<PartyPopper class="h-3.5 w-3.5 shrink-0" />
 							<span class="truncate">{{ today.holiday.weekly_off ? "Weekly off" : today.holiday.description }}</span>
 						</div>
-						<div class="grid grid-cols-3 gap-2 rounded-xl bg-white/15 px-3 py-2.5 backdrop-blur-sm lg:min-w-[310px]">
+						<div class="grid grid-cols-3 gap-1.5 rounded-xl bg-white/15 px-2.5 py-2.5 xs:gap-2 xs:px-3 backdrop-blur-sm lg:min-w-[310px]">
 							<div>
 								<p class="text-[11px] font-medium text-brand-100">First in</p>
-								<p class="tabular mt-0.5 text-sm font-semibold text-white sm:text-[15px]">{{ formatTime(today.first_in) }}</p>
+								<p class="tabular mt-0.5 whitespace-nowrap text-[13px] font-semibold text-white xs:text-sm sm:text-[15px]">{{ formatTime(today.first_in) }}</p>
 							</div>
-							<div class="border-l border-white/15 pl-2.5">
+							<div class="min-w-0 border-l border-white/15 pl-2 xs:pl-2.5">
 								<p class="text-[11px] font-medium text-brand-100">Last out</p>
-								<p class="tabular mt-0.5 text-sm font-semibold text-white sm:text-[15px]">{{ formatTime(today.last_out) }}</p>
+								<p class="tabular mt-0.5 whitespace-nowrap text-[13px] font-semibold text-white xs:text-sm sm:text-[15px]">{{ formatTime(today.last_out) }}</p>
 							</div>
-							<div class="border-l border-white/15 pl-2.5">
+							<div class="min-w-0 border-l border-white/15 pl-2 xs:pl-2.5">
 								<p class="text-[11px] font-medium text-brand-100">Worked</p>
-								<p class="tabular mt-0.5 text-sm font-semibold text-white sm:text-[15px]">{{ formatHours(today.worked_hours) }}</p>
+								<p class="tabular mt-0.5 whitespace-nowrap text-[13px] font-semibold text-white xs:text-sm sm:text-[15px]">{{ formatHours(today.worked_hours) }}</p>
 							</div>
 						</div>
 					</div>
@@ -167,15 +168,18 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 
 		<ErrorState v-if="error && !data" class="mt-5" :error="error" :retrying="loading" @retry="reload" />
 
-		<div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
-			<!-- Left column: Monthly summary + Quick Links + Upcoming Holidays -->
+		<!-- HR / MD: staff to chase up for biometric registration -->
+		<BiometricPendingCard v-if="session.canViewCheckinReport" class="mt-5" />
+
+		<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
+			<!-- Left column: Monthly summary + Quick Links -->
 			<div class="space-y-6">
 				<section v-if="data">
 					<div class="mb-3 flex items-baseline justify-between">
 						<h2 class="section-title">This Month</h2>
 						<span class="text-[13px] text-ink-500">{{ data.month.month }}</span>
 					</div>
-					<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+					<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
 						<StatTile
 							label="Present"
 							:value="data.month.present + data.month.half_day"
@@ -183,19 +187,22 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 							:icon="CalendarCheck"
 							tone="success"
 						/>
-						<StatTile label="Hours" :value="formatHours(data.month.total_hours)" :icon="Timer" tone="gold" />
-						<StatTile label="Late" :value="data.month.late" :icon="Clock4" tone="warning" />
+						<StatTile label="Worked" :value="formatHours(data.month.total_hours)" hint="this month" :icon="Clock" tone="neutral" />
 						<StatTile
-							:label="data.month.absent > 0 ? 'Absent' : 'On Leave'"
-							:value="data.month.absent > 0 ? data.month.absent : data.month.on_leave"
-							:hint="data.month.absent > 0 && data.month.on_leave ? `${data.month.on_leave} on leave` : undefined"
+							label="Absent"
+							:value="data.month.breakdown.absent.count"
+							:split="{ with: data.month.breakdown.absent.with_permission, without: data.month.breakdown.absent.without_permission }"
 							:icon="CalendarX"
-							:tone="data.month.absent > 0 ? 'danger' : 'info'"
+							tone="danger"
 						/>
+						<StatTile label="Late In" :value="data.month.breakdown.late.count" :split="{ with: data.month.breakdown.late.with_permission, without: data.month.breakdown.late.without_permission }" :icon="Clock4" tone="warning" />
+						<StatTile label="Early Out" :value="data.month.breakdown.early.count" :split="{ with: data.month.breakdown.early.with_permission, without: data.month.breakdown.early.without_permission }" :icon="LogOut" tone="info" />
+						<StatTile label="In Between" :value="data.month.breakdown.between.count" :split="{ with: data.month.breakdown.between.with_permission, without: data.month.breakdown.between.without_permission }" :icon="Coffee" tone="gold" />
 					</div>
+
 				</section>
-				<div v-else-if="!error" class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-					<Skeleton v-for="i in 4" :key="i" card :lines="2" />
+				<div v-else-if="!error" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+					<Skeleton v-for="i in 6" :key="i" card :lines="3" />
 				</div>
 
 				<section>
@@ -209,68 +216,10 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 						<QuickLinkTile v-for="t in tiles" :key="t.to" :to="t.to" :label="t.label" :icon="t.icon" :tone="t.tone" />
 					</div>
 				</section>
-
-				<section v-if="data?.upcoming_holidays?.length">
-					<div class="mb-3 flex items-baseline justify-between">
-						<h2 class="section-title">Upcoming Holidays</h2>
-						<RouterLink to="/holidays" class="text-[13px] font-medium text-brand-500 hover:text-brand-600">View all</RouterLink>
-					</div>
-					<div class="card divide-y divide-ink-100 overflow-hidden">
-						<RouterLink
-							v-for="h in data.upcoming_holidays.slice(0, 3)"
-							:key="h.date"
-							to="/holidays"
-							class="flex items-center gap-3 px-4 py-3 transition hover:bg-ink-50"
-						>
-							<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lavender text-lavender-deep">
-								<CalendarDays class="h-4 w-4" />
-							</span>
-							<div class="min-w-0 flex-1">
-								<p class="truncate text-[14px] font-medium text-ink-900">{{ h.description || (h.weekly_off ? "Weekly off" : "Holiday") }}</p>
-								<p class="text-[12px] text-ink-500">{{ formatDate(h.date, { weekday: true }) }}</p>
-							</div>
-							<ChevronRight class="h-4 w-4 shrink-0 text-ink-300" />
-						</RouterLink>
-					</div>
-				</section>
 			</div>
 
-			<!-- Right column: Salary Slip + Attendance Calendar -->
+			<!-- Right column: Attendance Calendar -->
 			<div v-if="data" class="space-y-6">
-				<section>
-					<div class="mb-3 flex items-baseline justify-between">
-						<h2 class="section-title">Salary Slip</h2>
-						<RouterLink to="/salary" class="text-[13px] font-medium text-brand-500 hover:text-brand-600">View all</RouterLink>
-					</div>
-					<div class="space-y-2.5">
-						<RouterLink
-							v-for="s in data.recent_slips"
-							:key="s.name"
-							:to="`/salary/${encodeURIComponent(s.name)}`"
-							class="card block p-3.5 transition hover:border-brand-300 hover:shadow-lift"
-						>
-							<div class="flex items-center justify-between gap-2">
-								<p class="text-[15px] font-medium text-ink-900">{{ monthLabel(s.start_date) }}</p>
-								<span class="inline-flex items-center gap-1.5 text-[13px] font-medium text-success">Submitted<span class="h-2 w-2 rounded-full bg-success" /></span>
-							</div>
-							<div class="mt-2 flex items-center justify-between gap-2">
-								<p class="truncate text-[13px] text-ink-500">{{ formatDate(s.posting_date, { year: false }) }} · {{ s.payment_days }}/{{ s.total_working_days }} days</p>
-								<MaskedAmount :amount="s.rounded_total || s.net_pay" :currency="s.currency" />
-							</div>
-							<p v-if="s.total_deduction" class="mt-1 text-[12px] text-ink-500">Deductions: <span class="text-danger">-{{ formatMoney(s.total_deduction, s.currency) }}</span></p>
-						</RouterLink>
-						<div v-if="!data.recent_slips.length" class="card flex items-center gap-3.5 p-4">
-							<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-500">
-								<IndianRupee class="h-5 w-5" />
-							</span>
-							<div class="min-w-0">
-								<p class="text-[14px] font-medium text-ink-900">No salary slips yet</p>
-								<p class="text-[13px] text-ink-500">Slips appear here once HR submits payroll.</p>
-							</div>
-						</div>
-					</div>
-				</section>
-
 				<section>
 					<div class="mb-3 flex items-baseline justify-between">
 						<h2 class="section-title">Attendance</h2>
@@ -281,7 +230,6 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 				</section>
 			</div>
 			<div v-else-if="!error" class="space-y-6">
-				<Skeleton card :lines="3" />
 				<Skeleton card :lines="6" />
 			</div>
 		</div>

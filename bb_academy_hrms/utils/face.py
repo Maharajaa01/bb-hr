@@ -38,6 +38,10 @@ MIN_FACE_RATIO = 0.18  # face width / frame short side: closer than arm's length
 MIN_SHARPNESS = 25.0  # variance of Laplacian on the face crop
 MIN_BRIGHTNESS, MAX_BRIGHTNESS = 45, 225
 FRONTAL_YAW = 0.22  # |yaw| above this is not "looking straight"
+# a turned head looks narrower and the frame is often taken mid-motion, so turn frames
+# (require_frontal=False) get looser size/sharpness gates; identity is still checked by embedding
+TURN_FACE_RATIO_FACTOR = 0.6
+TURN_SHARPNESS_FACTOR = 0.4
 
 _lock = threading.Lock()
 _models = None
@@ -145,7 +149,9 @@ def analyse(content, require_frontal=True):
 		if len(faces) > 1 and faces[1][2] * faces[1][3] > 0.35 * faces[0][2] * faces[0][3]:
 			raise FaceError(_("More than one face is in the picture. Make sure only you are in the frame."))
 		face = faces[0]
-		if face[2] < MIN_FACE_RATIO * min(w, h):
+		min_ratio = MIN_FACE_RATIO * (1 if require_frontal else TURN_FACE_RATIO_FACTOR)
+		min_sharpness = MIN_SHARPNESS * (1 if require_frontal else TURN_SHARPNESS_FACTOR)
+		if face[2] < min_ratio * min(w, h):
 			raise FaceError(_("Your face is too far away. Bring the phone a little closer."))
 
 		x, y, fw, fh = (int(max(0, v)) for v in face[:4])
@@ -158,7 +164,7 @@ def analyse(content, require_frontal=True):
 				raise FaceError(
 					_("There's too much glare on your face. Avoid direct light behind or on you.")
 				)
-			if cv2.Laplacian(crop, cv2.CV_64F).var() < MIN_SHARPNESS:
+			if cv2.Laplacian(crop, cv2.CV_64F).var() < min_sharpness:
 				raise FaceError(_("The photo is blurry. Hold the phone still and try again."))
 
 		yaw = yaw_of(face)

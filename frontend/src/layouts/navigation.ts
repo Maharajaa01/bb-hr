@@ -1,15 +1,16 @@
 import {
-	AlertTriangle,
 	BarChart3,
 	CalendarClock,
 	CalendarDays,
 	CalendarRange,
 	ClipboardCheck,
+	ClipboardList,
 	FileClock,
 	Fingerprint,
 	Home,
 	IndianRupee,
 	type LucideIcon,
+	Network,
 	UserCircle,
 	Users,
 	UsersRound,
@@ -22,7 +23,7 @@ export interface NavItem {
 	label: string
 	icon: LucideIcon
 	spot: SpotName
-	access?: "employee" | "team" | "hr"
+	access?: "employee" | "staff" | "team" | "hr" | "report"
 }
 
 /** Every destination, in drawer / quick-link order. Visibility is filtered by role in the shell. */
@@ -33,10 +34,11 @@ export const NAV: NavItem[] = [
 	{ to: "/salary", label: "Salary Slip", icon: IndianRupee, spot: "salary", access: "employee" },
 	{ to: "/permissions", label: "Leave & Permission", icon: FileClock, spot: "leave", access: "employee" },
 	{ to: "/holidays", label: "Holiday List", icon: CalendarDays, spot: "holiday", access: "employee" },
-	{ to: "/directory", label: "Directory", icon: UsersRound, spot: "directory", access: "team" },
+	{ to: "/hierarchy", label: "Company Hierarchy", icon: Network, spot: "directory", access: "staff" },
+	{ to: "/directory", label: "Directory", icon: UsersRound, spot: "directory", access: "staff" },
 	{ to: "/team", label: "Team Attendance", icon: Users, spot: "team", access: "team" },
 	{ to: "/approvals", label: "Approvals", icon: ClipboardCheck, spot: "team", access: "team" },
-	{ to: "/exceptions", label: "Exceptions", icon: AlertTriangle, spot: "alert", access: "team" },
+	{ to: "/check-in-report", label: "Check-in Report", icon: ClipboardList, spot: "team", access: "report" },
 	{ to: "/hr", label: "HR Dashboard", icon: BarChart3, spot: "chart", access: "hr" },
 	{ to: "/hr/shifts", label: "Shift Planner", icon: CalendarClock, spot: "attendance", access: "hr" },
 	{ to: "/profile", label: "My Profile", icon: UserCircle, spot: "profile" },

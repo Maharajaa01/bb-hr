@@ -2,12 +2,14 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, date_diff, flt, get_first_day, getdate, today
+from frappe.utils import add_days, cint, date_diff, flt, get_datetime, get_first_day, getdate, now_datetime, today
 
+from bb_academy_hrms.api.shifts import _shift_types, employee_shifts, hhmm
 from bb_academy_hrms.utils import permissions as perm
 
 STATUSES = ("Present", "Absent", "Half Day", "On Leave", "Work From Home")
 MAX_RANGE_DAYS = 400
+GAP_KINDS = ("late", "early", "between")
 
 
 def parse_range(from_date=None, to_date=None, max_days=MAX_RANGE_DAYS):
@@ -98,12 +100,26 @@ def get_attendance_history(employee=None, from_date=None, to_date=None, status=N
 					"has_photo": bool(log.bbhr_photo),
 				}
 			)
+	emp = frappe.db.get_value(
+		"Employee", employee, ["employee_name", "designation", "department", "image", "default_shift"], as_dict=True
+	)
+
+	# per-shift verdicts (morning present, evening absent...) for split-shift staff
+	from bb_academy_hrms.api.team import _sessions, _shift_lookup, session_summary
+
+	shifts_on = _shift_lookup([frappe._dict(name=employee, default_shift=emp.default_shift)])
+	now = now_datetime()
 	for r in rows:
 		r["punches"] = punches.get(str(r.attendance_date), [])
+		logs = [frappe._dict(time=get_datetime(p["time"]), log_type=p["log_type"]) for p in r["punches"]]
+		off = r.status == "On Leave"
+		r["sessions"] = _sessions(shifts_on(r.attendance_date).get(employee, []), logs, r.attendance_date, off, now)
 
-	emp = frappe.db.get_value(
-		"Employee", employee, ["employee_name", "designation", "department", "image"], as_dict=True
-	)
+	time_gaps(employee, emp.default_shift, rows, now)
+	day_verdicts(employee, rows, from_date, to_date)
+
+	types = _shift_types()
+	default = types.get(emp.default_shift)
 	return {
 		"employee": employee,
 		"employee_name": emp.employee_name,
@@ -117,4 +133,84 @@ def get_attendance_history(employee=None, from_date=None, to_date=None, status=N
 		"page": page,
 		"page_length": page_length,
 		"summary": summarize(all_rows),
+		# over the rows returned (a whole month when the calendar asks for it)
+		"session_summary": session_summary(rows),
+		"gap_summary": {k: sum(1 for r in rows if any(g["kind"] == k for g in r["gaps"])) for k in GAP_KINDS},
+		"day_summary": day_summary(rows),
+		# allocated shifts (Shift Assignments); HRMS falls back to the default shift when none applies
+		"shifts": employee_shifts(employee, types),
+		"default_shift": {"name": default.name, "start": hhmm(default.start), "end": hhmm(default.end)}
+		if default
+		else None,
+		"today": today(),
 	}
+
+
+def day_verdicts(employee, rows, from_date, to_date):
+	"""Set r["perfect"] / r["imperfect"] / r["permission"] on each row.
+
+	Perfect: present (or WFH) with no late arrival, early exit, time away in between or missed shift.
+	Imperfect: absent, half day, or present with any of those. Leave days are neither."""
+	from bb_academy_hrms.api.team import _is_partial
+	from bb_academy_hrms.utils import penalties as pen
+
+	permits = pen.approved_permissions([employee], from_date, to_date)
+	for r in rows:
+		p = permits.get((employee, getdate(r.attendance_date)))
+		r["permission"] = bool(p and (p["leave"] is not None or p["times"]))
+		flawed = bool(r.get("gaps")) or _is_partial(r)
+		r["imperfect"] = r.status in ("Absent", "Half Day") or (r.status in ("Present", "Work From Home") and flawed)
+		r["perfect"] = r.status in ("Present", "Work From Home") and not flawed
+
+
+def day_summary(rows):
+	"""Perfect / imperfect day counts over the rows, with how many were late, absent, half day
+	and covered by an approved permission."""
+	return {
+		"perfect": sum(1 for r in rows if r["perfect"]),
+		"imperfect": sum(1 for r in rows if r["imperfect"]),
+		"late": sum(1 for r in rows if any(g["kind"] == "late" for g in r["gaps"])),
+		"absent": sum(1 for r in rows if r.status == "Absent"),
+		"half_day": sum(1 for r in rows if r.status == "Half Day"),
+		"permission": sum(1 for r in rows if r["permission"]),
+	}
+
+
+def time_gaps(employee, default_shift, rows, now):
+	"""Set r["gaps"]: late arrival / early exit / away-in-between time per day, from the punches
+	against the day's shift sessions (same rules and grace periods as the pay cuts)."""
+	from bb_academy_hrms.api.shifts import time12
+	from bb_academy_hrms.utils import penalties as pen
+
+	for r in rows:
+		r["gaps"] = []
+	days = [getdate(r.attendance_date) for r in rows if r.status not in ("Absent", "On Leave")]
+	if not days:
+		return
+	types = pen.shift_types()
+	shifts_on = pen.shift_lookup([frappe._dict(name=employee, default_shift=default_shift)], types)
+	permits = pen.approved_permissions([employee], min(days), max(days))
+	logs = pen._logs([employee], min(days), max(days)).get(employee, [])
+	for r in rows:
+		d = getdate(r.attendance_date)
+		if d not in days or d > getdate(now):
+			continue
+		segs = pen.day_segments(shifts_on(employee, d))
+		day_start = get_datetime(f"{d} 00:00:00")
+		todays = pen._day_logs(logs, day_start, segs)
+		if not todays:
+			continue
+		result = pen.analyze_day(segs, pen.worked_spans(todays, day_start, segs), permits.get((employee, d), {"times": []})["times"])
+		now_min = (now - day_start).total_seconds() / 60
+		r["gaps"] = [
+			{
+				"kind": g.kind,
+				"from": time12(g.start),
+				"to": time12(g.end),
+				"minutes": g.minutes,
+				"permitted": g.permitted,
+				"session": g.session,
+			}
+			for g in result.gaps
+			if g.kind in GAP_KINDS and g.end <= now_min  # today: only time already gone by
+		]

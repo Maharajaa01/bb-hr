@@ -161,9 +161,13 @@ def hr_attendance_trend(days=30):
 	perm.require_hr()
 	end = getdate(today())
 	start = add_days(end, -(days - 1))
+	filters = {"docstatus": 1, "attendance_date": ["between", [start, end]]}
+	hidden = perm.hidden_employees()
+	if hidden:
+		filters["employee"] = ["not in", hidden]
 	rows = frappe.get_all(
 		"Attendance",
-		filters={"docstatus": 1, "attendance_date": ["between", [start, end]]},
+		filters=filters,
 		fields=["attendance_date", "status", "count(name) as n"],
 		group_by="attendance_date, status",
 		ignore_permissions=True,

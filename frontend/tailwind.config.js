@@ -3,10 +3,14 @@
  * brand = primary blue #048EFF, ink = neutral text/greys, plus semantic danger/success/warning
  * and the tints used by the leave-balance cards.
  */
+import defaultTheme from "tailwindcss/defaultTheme"
+
 /** @type {import('tailwindcss').Config} */
 export default {
 	content: ["./index.html", "./src/**/*.{vue,ts}"],
 	theme: {
+		// xs first so it sorts before sm: 320-359px phones get the tighter layouts
+		screens: { xs: "360px", ...defaultTheme.screens },
 		extend: {
 			colors: {
 				brand: {

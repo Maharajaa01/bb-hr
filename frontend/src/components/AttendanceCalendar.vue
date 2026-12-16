@@ -51,7 +51,7 @@ function tone(date: string) {
 </script>
 
 <template>
-	<section class="card p-3" :class="loading ? 'opacity-60' : ''">
+	<section class="card p-2.5 sm:p-3" :class="loading ? 'opacity-60' : ''">
 		<div class="mb-2 flex items-center justify-between">
 			<button class="grid h-11 w-11 place-items-center rounded-full hover:bg-ink-50" aria-label="Previous month" @click="shift(-1)"><ChevronLeft class="h-5 w-5" /></button>
 			<h3 class="text-[18px] font-semibold" aria-live="polite">{{ title }}</h3>
@@ -60,12 +60,12 @@ function tone(date: string) {
 		<div class="grid grid-cols-7 text-center text-[13px] text-ink-700">
 			<span v-for="d in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']" :key="d" aria-hidden="true">{{ d }}</span>
 		</div>
-		<div class="mt-2 grid grid-cols-7 gap-1.5">
+		<div class="mt-2 grid grid-cols-7 gap-1 sm:gap-1.5">
 			<template v-for="(c, i) in cells" :key="i">
 				<div v-if="!c" />
 				<button
 					v-else
-					class="relative mx-auto grid h-10 w-10 place-items-center rounded-lg text-[15px] transition"
+					class="relative mx-auto grid aspect-square w-full max-w-10 place-items-center rounded-lg text-[15px] transition"
 					:class="[
 						selected === c.date ? '!bg-brand-500 !text-white' : tone(c.date),
 						c.date === todayIso && selected !== c.date ? '!text-brand-500 font-semibold' : '',

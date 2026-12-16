@@ -1,10 +1,12 @@
 """Reporting-manager and HR views.
 
-Managers see the employees below them in the reports_to tree; HR sees everyone.
+HR and the approver designations (MD, Senior Manager, Manager) see everyone;
+see utils/permissions.py.
 Salary never appears here - see api/salary.py for that.
 """
 
 from collections import defaultdict
+from datetime import timedelta
 
 import frappe
 from frappe import _
@@ -12,6 +14,7 @@ from frappe.utils import add_days, cint, date_diff, get_datetime, getdate, now_d
 
 from bb_academy_hrms.api.attendance import late_minutes, shift_info
 from bb_academy_hrms.api.history import parse_range
+from bb_academy_hrms.api.shifts import _assignments, hhmm, sessions_of, to_minutes
 from bb_academy_hrms.utils import permissions as perm
 
 EMP_FIELDS = [
@@ -24,11 +27,14 @@ EMP_FIELDS = [
 	"company",
 	"date_of_joining",
 	"reports_to",
+	"default_shift",
 ]
 
 
 def _scoped_employees(s, extra_filters=None, fields=None):
 	filters = {"status": "Active"}
+	if s.hidden:
+		filters["name"] = ["not in", s.hidden]
 	if s.employees is not None:
 		# a manager's view is about their team, not themself
 		team = s.subordinates
@@ -68,6 +74,132 @@ def _holiday_dates(employees, from_date, to_date):
 	return out
 
 
+# A day is split into sessions by when a shift starts; split-shift staff (a morning and an
+# evening class, say) get a present/absent verdict per session, not just one for the day.
+SESSIONS = (("morning", "Morning"), ("afternoon", "Afternoon"), ("evening", "Evening"))
+
+
+def session_of(start):
+	"""Session key for a shift starting `start` minutes after midnight."""
+	h = start // 60
+	if 4 <= h < 12:
+		return "morning"
+	if 12 <= h < 16:
+		return "afternoon"
+	return "evening"  # evening and overnight shifts
+
+
+def _shift_lookup(employees):
+	"""date -> {employee: [shift type dict]} in force that day: Shift Assignments, else the default shift.
+
+	Loads shift types and assignments once, so a month of days costs two queries.
+	"""
+	types = {
+		t.name: t
+		for t in frappe.get_all(
+			"Shift Type",
+			fields=[
+				"name",
+				"start_time",
+				"end_time",
+				"begin_check_in_before_shift_start_time as early",
+				"allow_check_out_after_shift_end_time as late",
+			],
+			ignore_permissions=True,
+		)
+	}
+	assignments = [a for a in _assignments([e.name for e in employees], include_past=True) if a.shift_type in types]
+
+	def on(date):
+		date = getdate(date)
+		out = defaultdict(list)
+		for a in assignments:
+			if getdate(a.start_date) <= date and (not a.end_date or getdate(a.end_date) >= date):
+				if types[a.shift_type] not in out[a.employee]:
+					out[a.employee].append(types[a.shift_type])
+		for e in employees:
+			if not out.get(e.name) and e.get("default_shift") in types:
+				out[e.name].append(types[e.default_shift])
+		return out
+
+	return on
+
+
+def _shifts_on(employees, date):
+	return _shift_lookup(employees)(date)
+
+
+def session_summary(rows):
+	"""Per-session present/absent day counts over rows carrying "sessions", plus partial days."""
+	out = {k: {"session": k, "label": label, "present": 0, "absent": 0, "off": 0, "upcoming": 0} for k, label in SESSIONS}
+	partial = 0
+	for r in rows:
+		for k in out:
+			st = {s["status"] for s in r["sessions"] if s["session"] == k}
+			verdict = next((v for v in ("present", "upcoming", "absent", "off") if v in st), None)
+			if verdict:
+				out[k][verdict] += 1
+		partial += _is_partial(r)
+	return {"sessions": [v for v in out.values() if v["present"] + v["absent"] + v["off"] + v["upcoming"]], "partial": partial}
+
+
+def _worked_spans(logs, until):
+	"""IN->OUT spans of one day's punches; an IN with no OUT runs to `until` (or is a moment)."""
+	spans, open_since = [], None
+	for l in logs:
+		t = get_datetime(l.time)
+		if l.log_type == "IN":
+			open_since = open_since or t
+		elif l.log_type == "OUT":
+			spans.append((open_since or t, t))
+			open_since = None
+	if open_since:
+		spans.append((open_since, max(open_since, until) if until else open_since))
+	return spans
+
+
+def _sessions(shifts, logs, date, off, now):
+	"""Per-shift attendance for one employee and day, earliest shift first.
+
+	present: checked in (IN->OUT span) at some point between the check-in window opening and the shift end,
+	upcoming: today and the shift has not started yet, off: leave or holiday, else absent.
+	"""
+	day = get_datetime(f"{getdate(date)} 00:00:00")
+	is_today = getdate(date) == getdate(now)
+	spans = _worked_spans(logs, now if is_today else None)
+	out = []
+	# a split shift ("6:15 AM - 7:45 AM & 4:30 PM - 9:30 PM") gives one verdict per session
+	parts = sorted(
+		((seg, st) for st in shifts for seg in sessions_of(st.name, to_minutes(st.start_time), to_minutes(st.end_time))),
+		key=lambda p: p[0],
+	)
+	for (start, end), st in parts:
+		begin = day + timedelta(minutes=start - cint(st.early if st.early is not None else 60))
+		shift_start, shift_end = day + timedelta(minutes=start), day + timedelta(minutes=end)
+		if off:
+			status = "off"
+		elif any(a < shift_end and b >= begin for a, b in spans):
+			status = "present"
+		elif is_today and now < shift_start:
+			status = "upcoming"
+		else:
+			status = "absent"
+		first_in = next(
+			(t for t in (get_datetime(l.time) for l in logs if l.log_type == "IN") if begin <= t < shift_end), None
+		)
+		out.append(
+			{
+				"session": session_of(start),
+				"shift_type": st.name,
+				"start": hhmm(start),
+				"end": hhmm(end),
+				"status": status,
+				"first_in": str(first_in) if first_in else None,
+			}
+		)
+	return out
+
+
 def _day_rows(employees, date):
 	names = [e.name for e in employees]
 	if not names:
@@ -95,6 +227,8 @@ def _day_rows(employees, date):
 		logs[l.employee].append(l)
 	hols = _holiday_dates(employees, date, date)
 	is_today = getdate(date) == getdate(today())
+	shifts = _shifts_on(employees, date)
+	now = now_datetime()
 
 	rows = []
 	for e in employees:
@@ -111,6 +245,7 @@ def _day_rows(employees, date):
 			status = "Not Marked"
 		first_in = next((l.time for l in ls if l.log_type == "IN"), None)
 		late = late_minutes(first_in, shift_info(e.name, first_in)) if first_in else 0
+		off = status in ("On Leave", "Holiday")
 		rows.append(
 			{
 				"employee": e.name,
@@ -128,6 +263,7 @@ def _day_rows(employees, date):
 				"late_minutes": late,
 				"working_hours": a.working_hours if a else None,
 				"leave_type": a.leave_type if a else None,
+				"sessions": _sessions(shifts.get(e.name, []), ls, date, off, now),
 			}
 		)
 	return rows
@@ -147,7 +283,14 @@ def _summary(rows):
 		"not_marked": n("Not Marked"),
 		"currently_in": sum(1 for r in rows if r["currently_in"]),
 		"late": sum(1 for r in rows if r["late_minutes"] > 0),
+		# present in one session and absent in another (e.g. came for the morning, missed the evening)
+		"partial": sum(1 for r in rows if _is_partial(r)),
 	}
+
+
+def _is_partial(row):
+	seen = {s["status"] for s in row.get("sessions", [])}
+	return "present" in seen and "absent" in seen
 
 
 @frappe.whitelist(methods=["GET"])
@@ -171,6 +314,7 @@ def get_team_overview(date=None, department=None, status=None, search=None):
 			if r["status"] == status
 			or (status == "Late" and r["late_minutes"] > 0)
 			or (status == "In Now" and r["currently_in"])
+			or (status == "Partial" and _is_partial(r))
 		]
 	return {"date": str(date), "scope": "company" if s.is_hr else "team", "summary": summary, "rows": rows}
 
@@ -344,26 +488,67 @@ def get_exceptions(from_date=None, to_date=None, kind=None):
 	}
 
 
+def photo_url(employee, image):
+	"""Profile photos are uploaded as private files, which other employees may not open.
+	Serve those through get_employee_photo instead; public URLs pass through unchanged."""
+	if not image or not image.startswith("/private/"):
+		return image or None
+	from hashlib import md5
+	from urllib.parse import quote
+
+	version = md5(image.encode()).hexdigest()[:8]
+	return f"/api/method/bb_academy_hrms.api.team.get_employee_photo?employee={quote(employee)}&v={version}"
+
+
+@frappe.whitelist(methods=["GET"])
+def get_employee_photo(employee):
+	"""Stream an active employee's profile photo (Employee.image) to any staff member.
+
+	Only the photo on the Employee record itself, which the directory and the company
+	chart already show to everyone; never other attachments.
+	"""
+	_directory_scope()
+	image = frappe.db.get_value("Employee", {"name": employee, "status": "Active"}, "image")
+	file_name = image and frappe.db.get_value("File", {"file_url": image}, "name")
+	if not file_name:
+		frappe.throw(_("No photo for this employee."), frappe.DoesNotExistError)
+	file = frappe.get_doc("File", file_name)
+	frappe.local.response.filename = file.file_name
+	frappe.local.response.filecontent = file.get_content()
+	frappe.local.response.type = "download"
+	frappe.local.response.display_content_as = "inline"
+
+
+def _directory_scope():
+	"""Every active employee (and HR) may browse the directory."""
+	s = perm.scope()
+	if not s.is_hr:
+		perm.require_employee()
+	return s
+
+
 @frappe.whitelist(methods=["GET"])
 def get_directory(search=None, department=None, page=1, page_length=30):
-	"""Employee directory in the caller's scope. HR additionally sees contact and login details."""
-	s = perm.require_team_access()
-	fields = ["name", "employee_name", "designation", "department", "image", "reports_to", "date_of_joining"]
+	"""Company-wide employee directory, open to every employee.
+
+	Everyone sees name, designation, department, photo, manager and mobile number
+	(so any employee can call a colleague). Only HR sees email and login details. `can_view_attendance` marks rows whose attendance
+	the caller may open (own record, their reports, or anyone for HR).
+	"""
+	s = _directory_scope()
+	fields = ["name", "employee_name", "designation", "department", "image", "reports_to", "date_of_joining", "cell_number"]
 	if s.is_hr:
-		fields += ["cell_number", "company_email", "user_id"]
-	extra = {}
-	if department:
-		extra["department"] = department
+		fields += ["company_email", "user_id"]
 	or_filters = None
 	if search:
 		like = f"%{search.strip()}%"
 		or_filters = {"employee_name": ["like", like], "name": ["like", like], "designation": ["like", like]}
 
-	filters = {"status": "Active", **extra}
-	if not s.is_hr:
-		if not s.subordinates:
-			return {"rows": [], "total": 0, "page": 1, "page_length": cint(page_length)}
-		filters["name"] = ["in", s.subordinates]
+	filters = {"status": "Active"}
+	if department:
+		filters["department"] = department
+	if s.hidden:
+		filters["name"] = ["not in", s.hidden]
 
 	page, page_length = max(cint(page), 1), min(max(cint(page_length), 1), 100)
 	rows = frappe.get_all(
@@ -395,11 +580,30 @@ def get_directory(search=None, department=None, page=1, page_length=30):
 		if managers
 		else {}
 	)
+	own = s.employee.name if s.employee else None
+	team = set(s.subordinates)
 	for r in rows:
 		r["reports_to_name"] = manager_names.get(r.reports_to)
+		r["image"] = photo_url(r.name, r.image)
+		r["can_view_attendance"] = bool(s.is_hr or r.name == own or r.name in team)
 		if s.is_hr:
 			r["has_login"] = bool(r.pop("user_id", None))
 	return {"rows": rows, "total": total, "page": page, "page_length": page_length, "is_hr": s.is_hr}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_directory_departments():
+	_directory_scope()
+	return sorted(
+		set(
+			frappe.get_all(
+				"Employee",
+				filters={"status": "Active", "department": ["is", "set"]},
+				pluck="department",
+				ignore_permissions=True,
+			)
+		)
+	)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -411,3 +615,41 @@ def get_departments():
 	return sorted(
 		{d for d in frappe.get_all("Employee", filters=filters, pluck="department", ignore_permissions=True)}
 	)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_hierarchy():
+	"""Company org chart, open to every employee.
+
+	Built from the Hierarchy fields on Employee (bbhr_hierarchy_*), not reports_to,
+	which is not maintained for this. Only name, title, designation and photo are
+	returned (no attendance), so the Managing Director appears at the top for
+	everyone. A parent who is not active is dropped: the employee becomes a root.
+	"""
+	_directory_scope()
+	rows = frappe.get_all(
+		"Employee",
+		filters={"status": "Active"},
+		fields=[
+			"name",
+			"employee_name",
+			"designation",
+			"image",
+			"bbhr_hierarchy_parent as parent",
+			"bbhr_hierarchy_title as title",
+			"bbhr_hierarchy_group as group_name",
+			"bbhr_hierarchy_order as sort_order",
+		],
+		order_by="employee_name asc",
+		ignore_permissions=True,
+	)
+	active = {r.name for r in rows}
+	for r in rows:
+		r["employee_name"] = (r.employee_name or "").strip()
+		r["image"] = photo_url(r.name, r.image)
+		r["title"] = (r.title or "").strip() or None
+		r["group_name"] = (r.group_name or "").strip() or None
+		r["sort_order"] = cint(r.sort_order) or None
+		if r.parent not in active or r.parent == r.name:
+			r["parent"] = None
+	return rows

@@ -89,7 +89,7 @@ function toggle(f: string) {
 		</template>
 		<template v-else>
 			<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-				<Segmented v-model="daySession" label="Session" :options="[{ value: '', label: 'All day' }, { value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'evening', label: 'Evening' }]" />
+				<Segmented class="w-full sm:w-auto [&>button]:flex-1" v-model="daySession" label="Session" :options="[{ value: '', label: 'All day' }, { value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'evening', label: 'Evening' }]" />
 				<span v-if="daySession" class="text-[13px] text-ink-500">{{ SESSION_HINT[daySession] }} · {{ inSession.length }} {{ inSession.length === 1 ? "employee" : "employees" }}</span>
 			</div>
 
@@ -122,8 +122,8 @@ function toggle(f: string) {
 			</div>
 
 			<div class="card divide-y divide-brand-50" :class="loading ? 'opacity-60' : ''">
-				<RouterLink v-for="r in rows" :key="r.employee" :to="`/team/${r.employee}`" class="flex items-center gap-3 px-4 py-3 hover:bg-brand-50/60">
-					<div class="relative"><Avatar :name="r.employee_name" :image="r.image" /><span v-if="r.currently_in" class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" aria-label="Checked in now" /></div>
+				<RouterLink v-for="r in rows" :key="r.employee" :to="`/team/${r.employee}`" class="flex items-center gap-2.5 px-3 py-3 hover:bg-brand-50/60 sm:gap-3 sm:px-4">
+					<div class="relative shrink-0"><Avatar :name="r.employee_name" :image="r.image" /><span v-if="r.currently_in" class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" aria-label="Checked in now" /></div>
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-semibold">{{ titleCase(r.employee_name) }}</p>
 						<p class="truncate text-sm text-ink-500">
@@ -131,9 +131,14 @@ function toggle(f: string) {
 							<template v-else-if="r.holiday !== null">Off today<template v-if="r.holiday && !/^(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day$/.test(r.holiday)"> · {{ r.holiday }}</template></template>
 							<template v-else>{{ titleCase(r.designation) || r.employee }}</template>
 						</p>
+						<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+							<StatusBadge v-if="!daySession" :status="r.status" />
+							<span v-else-if="sessionStatus(r)" class="rounded-full border px-2 py-0.5 text-xs font-semibold" :class="SESSION_STATUS[sessionStatus(r)!].chip">{{ SESSION_STATUS[sessionStatus(r)!].label }}</span>
+							<span v-if="r.late_minutes > 0" class="text-xs font-medium text-amber-700">{{ r.late_minutes }} min late</span>
+						</div>
 						<SessionChips v-if="r.sessions.length > 1 || daySession" class="mt-1.5" :sessions="r.sessions" :focus="daySession" />
 					</div>
-					<div class="flex shrink-0 flex-col items-end gap-1">
+					<div class="hidden shrink-0 flex-col items-end gap-1 sm:flex">
 						<StatusBadge v-if="!daySession" :status="r.status" />
 						<span v-else-if="sessionStatus(r)" class="rounded-full border px-2 py-0.5 text-xs font-semibold" :class="SESSION_STATUS[sessionStatus(r)!].chip">{{ SESSION_STATUS[sessionStatus(r)!].label }}</span>
 						<span v-if="r.late_minutes > 0" class="text-xs font-medium text-amber-700">{{ r.late_minutes }} min late</span>

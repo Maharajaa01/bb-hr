@@ -77,7 +77,7 @@ function timelineFor(e: PlannerEmployee): TimelineItem[] {
 	const to = toDate.value || null
 	const items: TimelineItem[] = e.shifts
 		.filter((s) => datesOverlap(fromDate.value, to, s.from_date, s.to_date))
-		.map((s) => ({ start: s.start, end: s.end, label: s.shift_type }))
+		.map((s) => ({ start: s.start, end: s.end, sessions: s.sessions, label: s.shift_type }))
 	if (timingValid.value) items.push({ ...timing.value!, tone: conflictNames.value.has(e.name) ? "conflict" : "new", label: "New shift" })
 	return items
 }
@@ -136,7 +136,7 @@ function skipConflicting() {
 
 			<!-- which timing -->
 			<section>
-				<div class="mb-2 flex items-center justify-between">
+				<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
 					<p class="label !mb-0">Shift timing</p>
 					<Segmented v-model="mode" label="Shift timing source" :options="[{ value: 'existing', label: 'Saved shifts' }, { value: 'new', label: 'New timing' }]" />
 				</div>
@@ -177,7 +177,7 @@ function skipConflicting() {
 			</section>
 
 			<!-- when -->
-			<section class="grid grid-cols-2 gap-3">
+			<section class="grid grid-cols-1 gap-3 xs:grid-cols-2">
 				<label class="block">
 					<span class="label flex items-center gap-1"><CalendarDays class="h-3.5 w-3.5" /> From</span>
 					<input v-model="fromDate" type="date" required class="field" />
@@ -186,8 +186,8 @@ function skipConflicting() {
 					<span class="label">Until <span class="text-ink-400">(optional)</span></span>
 					<input v-model="toDate" type="date" :min="fromDate" class="field" />
 				</label>
-				<p v-if="!datesValid" class="col-span-2 -mt-1 text-[13px] text-danger">“Until” must be on or after “From”.</p>
-				<p v-else-if="!toDate" class="col-span-2 -mt-1 text-[12px] text-ink-500">No end date: the shift continues until you change it.</p>
+				<p v-if="!datesValid" class="col-span-full -mt-1 text-[13px] text-danger">“Until” must be on or after “From”.</p>
+				<p v-else-if="!toDate" class="col-span-full -mt-1 text-[12px] text-ink-500">No end date: the shift continues until you change it.</p>
 			</section>
 
 			<!-- preview -->

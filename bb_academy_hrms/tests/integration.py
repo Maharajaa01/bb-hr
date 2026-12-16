@@ -195,10 +195,12 @@ def _setup():
 	# clear any existing links to these employees, then link test users
 	for emp, key in ((a, "a"), (b, "b"), (mgr, "mgr")):
 		frappe.db.set_value("Employee", emp, "user_id", users[key], update_modified=False)
-	# A reports to manager; B and C do not
-	frappe.db.set_value("Employee", a, "reports_to", mgr, update_modified=False)
-	for emp in (b, c):
-		frappe.db.set_value("Employee", emp, "reports_to", None, update_modified=False)
+	# mgr approves by designation; A, B, C are plain staff. C reports to B, which
+	# must grant B nothing (reports_to is not used for access).
+	frappe.db.set_value("Employee", mgr, {"designation": "Manager", "reports_to": None}, update_modified=False)
+	for emp in (a, b, c):
+		frappe.db.set_value("Employee", emp, {"designation": "TEACHING", "reports_to": None}, update_modified=False)
+	frappe.db.set_value("Employee", c, "reports_to", b, update_modified=False)
 	frappe.db.delete("Employee Checkin", {"employee": a, "time": [">=", f"{today()} 00:00:00"]})
 	for att in frappe.get_all(
 		"Attendance", {"employee": a, "attendance_date": today(), "docstatus": 1}, pluck="name"
@@ -254,12 +256,13 @@ def t_geo_math(ctx):
 
 
 def t_unlinked_user_denied(ctx):
-	from bb_academy_hrms.api import dashboard, session
+	from bb_academy_hrms.api import dashboard, session, team
 
 	frappe.set_user(ctx.users["nobody"])
 	check(session.get_session()["employee"] is None, "unlinked user got an employee")
 	raises(frappe.PermissionError, dashboard.get_dashboard, contains="not linked")
 	raises(frappe.PermissionError, _punch, contains="not linked")
+	raises(frappe.PermissionError, team.get_directory, contains="not linked")
 
 
 def t_outside_geofence_rejected(ctx):
@@ -376,7 +379,13 @@ def t_employee_isolation(ctx):
 	raises(frappe.PermissionError, salary.download_salary_slip, ctx.slip)
 	raises(frappe.PermissionError, holidays.get_holidays, employee=ctx.a)
 	raises(frappe.PermissionError, team.get_team_overview)
-	raises(frappe.PermissionError, team.get_directory)
+	# the directory is company-wide with mobile numbers, but without email, login or other people's attendance
+	rows = {e: next((r for r in team.get_directory(search=e)["rows"] if r.name == e), None) for e in (ctx.a, ctx.b)}
+	check(rows[ctx.a] and rows[ctx.b], "employee directory misses colleagues")
+	check(all("cell_number" in r for r in rows.values()), "employee directory hides mobile numbers")
+	check(all("company_email" not in r and "has_login" not in r for r in rows.values()), "employee sees HR-only contact fields")
+	check(rows[ctx.b]["can_view_attendance"] and not rows[ctx.a]["can_view_attendance"], "employee directory offers attendance of others")
+	check(isinstance(team.get_directory_departments(), list), "employee cannot list directory departments")
 	raises(frappe.PermissionError, team.get_exceptions)
 	raises(frappe.PermissionError, team.get_hr_overview)
 	own = history.get_attendance_history()
@@ -394,21 +403,25 @@ def t_manager_scope(ctx):
 	check(s["roles"]["is_manager"] and not s["roles"]["is_hr"], f"manager roles wrong {s['roles']}")
 	overview = team.get_team_overview()
 	ids = {r["employee"] for r in overview["rows"]}
-	check(ctx.a in ids and ctx.b not in ids and ctx.mgr not in ids, f"team scope wrong: {ids}")
-	check(
-		history.get_attendance_history(employee=ctx.a)["employee"] == ctx.a,
-		"manager cannot see report's attendance",
-	)
-	raises(frappe.PermissionError, history.get_attendance_history, employee=ctx.b)
-	# salary is confidential even from the reporting manager
+	check(ctx.a in ids and ctx.b in ids and ctx.mgr not in ids, f"team scope wrong: {ids}")
+	for e in (ctx.a, ctx.b):
+		check(history.get_attendance_history(employee=e)["employee"] == e, "manager cannot see attendance")
+	# salary is confidential even from management
 	raises(frappe.PermissionError, salary.get_salary_slips, employee=ctx.a)
 	raises(frappe.PermissionError, salary.get_salary_slip, ctx.slip)
 	raises(frappe.PermissionError, team.get_hr_overview)
-	directory = team.get_directory()
-	check({r.name for r in directory["rows"]} == {ctx.a}, "manager directory leaks other employees")
-	check("cell_number" not in directory["rows"][0], "manager sees HR-only contact fields")
-	ex = team.get_exceptions(from_date=add_days(today(), -6), to_date=today())
-	check(all(r["employee"] == ctx.a for r in ex["rows"]), "exceptions leak employees outside the team")
+	rows = {e: next((r for r in team.get_directory(search=e)["rows"] if r.name == e), None) for e in (ctx.a, ctx.b)}
+	check(rows[ctx.a] and rows[ctx.b], "manager directory misses colleagues")
+	check(rows[ctx.a]["can_view_attendance"] and rows[ctx.b]["can_view_attendance"], "manager attendance links wrong")
+	check("cell_number" in rows[ctx.a], "manager directory hides mobile numbers")
+	check("company_email" not in rows[ctx.a], "manager sees HR-only contact fields")
+
+	# B has C reporting to them, but reports_to grants no team access
+	frappe.set_user(ctx.users["b"])
+	s = session.get_session()
+	check(not s["roles"]["is_manager"], f"reports_to made B a manager {s['roles']}")
+	raises(frappe.PermissionError, team.get_team_overview)
+	raises(frappe.PermissionError, history.get_attendance_history, employee=ctx.c)
 
 
 def t_hr_scope(ctx):

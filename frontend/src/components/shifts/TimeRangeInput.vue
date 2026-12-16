@@ -16,7 +16,7 @@ const period = computed(() => periodOf(start.value || "09:00"))
 
 <template>
 	<div>
-		<div class="grid gap-2.5 sm:grid-cols-2">
+		<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 			<TimePicker12 v-model="start" label="Start time" />
 			<TimePicker12 v-model="end" label="End time" />
 		</div>

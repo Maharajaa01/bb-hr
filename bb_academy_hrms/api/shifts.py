@@ -6,8 +6,9 @@ shifts at once (a morning and an evening class, say) as long as their timings ne
 overlap on a day both are in force. That rule is checked here, before HRMS's own
 (less strict) check, so the planner can show every conflict at once.
 
-Times travel as "HH:MM" (24 h). A shift whose end is not after its start runs
-past midnight.
+Times travel as "HH:MM" (24 h) between browser and server, but people only ever
+see 12-hour times with AM/PM, including in shift names ("BBA 6:00 AM - 7:30 AM").
+A shift whose end is not after its start runs past midnight.
 """
 
 import re
@@ -21,7 +22,7 @@ from bb_academy_hrms.utils import permissions as perm
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)(:\d\d)?$")
 DAY = 24 * 60
-NAME_PREFIX = "BBA"  # matches the academy's existing "BBA 06:00-07:30" shift names
+NAME_PREFIX = "BBA"  # shift names look like "BBA 6:00 AM - 7:30 AM"
 
 
 # ------------------------------------------------------------------ helpers
@@ -31,12 +32,57 @@ def to_minutes(value):
 		return int(value.total_seconds() // 60) % DAY
 	m = TIME_RE.match(str(value or "").strip())
 	if not m:
-		frappe.throw(_("Times must look like 09:30."), frappe.ValidationError)
+		frappe.throw(_("Enter a valid time, like 9:30 AM."), frappe.ValidationError)
 	return int(m.group(1)) * 60 + int(m.group(2))
 
 
 def hhmm(minutes):
 	return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
+
+
+def time12(minutes):
+	"""390 -> "6:30 AM", 1290 -> "9:30 PM"."""
+	h, m = divmod(minutes % DAY, 60)
+	return f"{h % 12 or 12}:{m:02d} {'PM' if h >= 12 else 'AM'}"
+
+
+def shift_name_for(*segments):
+	"""Shift name from (start, end) minute pairs: "BBA 6:00 AM - 7:30 AM & 4:30 PM - 9:30 PM"."""
+	return f"{NAME_PREFIX} " + " & ".join(f"{time12(a)} - {time12(b)}" for a, b in segments)
+
+
+SEGMENT_RE = re.compile(r"(\d{1,2}):(\d{2})\s*([AP]M)\s*-\s*(\d{1,2}):(\d{2})\s*([AP]M)", re.I)
+
+
+def _clock(h, m, meridiem):
+	return (int(h) % 12 + (12 if meridiem.upper() == "PM" else 0)) * 60 + int(m)
+
+
+def sessions_of(name, start, end):
+	"""[(start, end)] minutes of a shift's working sessions, end > start (overnight parts run past 1440).
+
+	A split shift is one Shift Type whose name lists its sessions
+	("BBA 6:15 AM - 7:45 AM & 4:30 PM - 9:30 PM"); the gap between them is not working time.
+	Falls back to one session (start, end) when the name does not spell out sessions that fit
+	inside the shift's own start and end.
+	"""
+	if end <= start:
+		end += DAY
+	segs = []
+	for g in SEGMENT_RE.findall(name or ""):
+		a, b = _clock(*g[:3]), _clock(*g[3:])
+		while a < start:
+			a += DAY
+		while b <= a:
+			b += DAY
+		segs.append((a, b))
+	ok = (
+		segs
+		and segs[0][0] == start
+		and segs[-1][1] == end
+		and all(segs[i][1] <= segs[i + 1][0] for i in range(len(segs) - 1))
+	)
+	return segs if ok else [(start, end)]
 
 
 def span(start, end):
@@ -79,6 +125,26 @@ def _assignments(employees=None, include_past=False):
 		return rows
 	t = getdate(today())
 	return [r for r in rows if not r.end_date or getdate(r.end_date) >= t]
+
+
+def _shift_row(a, st):
+	return {
+		"assignment": a.name,
+		"shift_type": a.shift_type,
+		"start": hhmm(st.start),
+		"end": hhmm(st.end),
+		# the working sessions: two for a split shift ("6:15 AM - 7:45 AM & 4:30 PM - 9:30 PM")
+		"sessions": [{"start": hhmm(x), "end": hhmm(y)} for x, y in sessions_of(st.name, st.start, st.end)],
+		"from_date": str(a.start_date),
+		"to_date": str(a.end_date) if a.end_date else None,
+	}
+
+
+def employee_shifts(employee, types=None):
+	"""Current and upcoming shifts of one employee, earliest first (no permission check)."""
+	types = types or _shift_types()
+	rows = [_shift_row(a, types[a.shift_type]) for a in _assignments([employee]) if a.shift_type in types]
+	return sorted(rows, key=lambda s: (s["start"], s["from_date"]))
 
 
 def find_conflicts(employee, start, end, from_date, to_date, exclude=(), types=None, existing=None):
@@ -125,7 +191,7 @@ def ensure_shift_type(start, end, shift_name=None, types=None):
 			return shift_name
 		frappe.throw(
 			_("A shift named {0} already exists with different timings ({1} - {2}). Choose another name.").format(
-				frappe.bold(shift_name), hhmm(st.start), hhmm(st.end)
+				frappe.bold(shift_name), time12(st.start), time12(st.end)
 			),
 			title=_("Name Taken"),
 		)
@@ -133,10 +199,10 @@ def ensure_shift_type(start, end, shift_name=None, types=None):
 		same = [t.name for t in types.values() if (t.start, t.end) == (start, end)]
 		if same:
 			return sorted(same, key=len)[0]
-		shift_name = f"{NAME_PREFIX} {hhmm(start)}-{hhmm(end)}"
+		base = shift_name = shift_name_for((start, end))
 		n = 2
 		while shift_name in types:
-			shift_name = f"{NAME_PREFIX} {hhmm(start)}-{hhmm(end)} ({n})"
+			shift_name = f"{base} ({n})"
 			n += 1
 	doc = frappe.new_doc("Shift Type")
 	doc.name = shift_name
@@ -211,16 +277,7 @@ def get_planner():
 		st = types.get(a.shift_type)
 		if not st:
 			continue
-		by_emp.setdefault(a.employee, []).append(
-			{
-				"assignment": a.name,
-				"shift_type": a.shift_type,
-				"start": hhmm(st.start),
-				"end": hhmm(st.end),
-				"from_date": str(a.start_date),
-				"to_date": str(a.end_date) if a.end_date else None,
-			}
-		)
+		by_emp.setdefault(a.employee, []).append(_shift_row(a, st))
 	usage = {}
 	for e in employees:
 		e.shifts = sorted(by_emp.get(e.name, []), key=lambda s: (s["start"], s["from_date"]))
@@ -245,6 +302,22 @@ def get_planner():
 		"departments": sorted({e.department for e in employees if e.department}),
 		"multiple_allowed": bool(frappe.db.get_single_value("HR Settings", "allow_multiple_shift_assignments")),
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_shift_types():
+	"""Every shift timing with who is on it now: for allocating from an employee's own page."""
+	perm.require_hr()
+	usage = {}
+	for a in _assignments():
+		usage.setdefault(a.shift_type, set()).add(a.employee)
+	return sorted(
+		[
+			{"name": t.name, "start": hhmm(t.start), "end": hhmm(t.end), "employees": sorted(usage.get(t.name, ()))}
+			for t in _shift_types().values()
+		],
+		key=lambda t: (t["start"], t["end"], t["name"]),
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -390,3 +463,103 @@ def save_shift_type(start_time, end_time, name=None, shift_name=None):
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return {"ok": True, "name": doc.name}
+
+
+# ------------------------------------------------- shift picker on a new Employee
+MORNING_FROM, AFTERNOON_FROM, EVENING_FROM = 4 * 60, 11 * 60, 15 * 60
+
+
+def period_of(start):
+	"""Morning (4 AM - 11 AM), Afternoon (11 AM - 3 PM) or Evening (3 PM onwards, and the small hours)."""
+	if MORNING_FROM <= start < AFTERNOON_FROM:
+		return "morning"
+	if AFTERNOON_FROM <= start < EVENING_FROM:
+		return "afternoon"
+	return "evening"
+
+
+@frappe.whitelist(methods=["GET"])
+def get_joining_shift_options():
+	"""Every shift timing grouped Morning / Afternoon / Evening, for the dialog shown when an Employee is created.
+
+	Timings with more than one session a day ("6:00 AM - 7:30 AM & 4:30 PM - 9:30 PM") go in "split".
+	"""
+	perm.require_hr()
+	usage = {}
+	for a in _assignments():
+		usage.setdefault(a.shift_type, set()).add(a.employee)
+	groups = {"morning": [], "afternoon": [], "evening": [], "split": []}
+	for t in _shift_types().values():
+		key = "split" if "&" in t.name else period_of(t.start)
+		label = t.name[len(NAME_PREFIX) :].strip(" -") if t.name.startswith(NAME_PREFIX) else t.name
+		groups[key].append(
+			{
+				"name": t.name,
+				"label": label if key == "split" else f"{time12(t.start)} - {time12(t.end)}",
+				"start": hhmm(t.start),
+				"end": hhmm(t.end),
+				"employees": len(usage.get(t.name, ())),
+			}
+		)
+	for key, rows in groups.items():
+		# several Shift Types can share one timing ("6.15 am to 7.45 am", "BBA 6:15 AM - 7:45 AM"):
+		# show it once, as the type most employees are on (the standard "BBA ..." name on a tie)
+		best = {}
+		for r in rows:
+			k = (r["start"], r["end"]) if key != "split" else r["name"]
+			rank = (r["employees"], r["name"].startswith(NAME_PREFIX + " "))
+			if k not in best or rank > best[k][0]:
+				best[k] = (rank, r)
+		groups[key] = sorted((r for _rank, r in best.values()), key=lambda r: (r["start"], r["end"], r["name"]))
+	return groups
+
+
+@frappe.whitelist(methods=["POST"])
+def assign_joining_shifts(employee, from_date, shift_types=None, start_time=None, end_time=None):
+	"""Give a new employee the timings picked in the joining dialog (several are fine if they don't overlap).
+
+	start_time/end_time add one more timing that is not in the list yet. Nothing is saved if any clash.
+	"""
+	perm.require_hr()
+	emp = _employee(employee)
+	types = _shift_types()
+	picked = []  # (shift_type or None, start, end)
+	for name in dict.fromkeys(_parse_list(shift_types)):
+		if name not in types:
+			frappe.throw(_("Shift {0} not found.").format(name), frappe.DoesNotExistError)
+		picked.append((name, types[name].start, types[name].end))
+	if start_time or end_time:
+		if not (start_time and end_time):
+			frappe.throw(_("Enter both the start and the end of the other timing."), title=_("Check the Timing"))
+		picked.append((None, to_minutes(start_time), to_minutes(end_time)))
+	if not picked:
+		frappe.throw(_("Pick at least one shift timing."), title=_("No Shift Selected"))
+
+	for _name, start, end in picked:
+		_validate_window(start, end, from_date, None)
+	for i, a in enumerate(picked):
+		for b in picked[i + 1 :]:
+			if times_overlap(a[1:], b[1:]):
+				frappe.throw(
+					_("{0} and {1} overlap. Pick timings that don't run at the same time.").format(
+						frappe.bold(f"{time12(a[1])} - {time12(a[2])}"), frappe.bold(f"{time12(b[1])} - {time12(b[2])}")
+					),
+					title=_("Shifts Overlap"),
+				)
+
+	existing = _assignments([emp.name], include_past=True)
+	clashes = []
+	for _name, start, end in picked:
+		for c in find_conflicts(emp.name, start, end, from_date, None, types=types, existing=existing):
+			clashes.append(f"{time12(start)} - {time12(end)} clashes with {c['shift_type']}")
+	if clashes:
+		frappe.throw("<br>".join(clashes), title=_("Shift Clash"))
+
+	if len(picked) > 1 or any(dates_overlap(from_date, None, r.start_date, r.end_date) for r in existing):
+		_allow_multiple_shifts()
+	created = []
+	for name, start, end in picked:
+		name = name or ensure_shift_type(start, end, types=types)
+		_new_assignment(emp, name, from_date, None)
+		created.append(name)
+	return {"ok": True, "shift_types": created}
