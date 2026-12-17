@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { X } from "lucide-vue-next"
-import { watch } from "vue"
+
+import { useScrollLock } from "@/composables/useScrollLock"
 
 withDefaults(defineProps<{ title: string; size?: "md" | "lg" }>(), { size: "md" })
 const open = defineModel<boolean>({ required: true })
 
-watch(open, (v) => {
-	document.body.style.overflow = v ? "hidden" : ""
-})
+useScrollLock(open)
 function onKey(e: KeyboardEvent) {
 	if (e.key === "Escape") open.value = false
 }

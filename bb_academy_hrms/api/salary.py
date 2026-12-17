@@ -1,4 +1,5 @@
-"""Salary slips. Confidential: only the employee themself and HR - never reporting managers."""
+"""Salary slips. Confidential: only the employee themself and the Managing Director (see
+utils/permissions.can_view_all_salaries) - not HR roles, not reporting managers."""
 
 import frappe
 from frappe import _
@@ -148,6 +149,7 @@ def _permission_deductions(doc):
 		"absent_days": flt(doc.get("bbhr_absent_days")),
 		"permitted_minutes": cint(doc.get("bbhr_permitted_minutes")),
 		"unpermitted_minutes": cint(doc.get("bbhr_unpermitted_minutes")),
+		"no_class_minutes": sum(cint(d.get("no_class")) for d in data.get("days", [])),
 		"daily_rate": flt(data.get("daily_rate")),
 		"days": data.get("days", []),
 	}

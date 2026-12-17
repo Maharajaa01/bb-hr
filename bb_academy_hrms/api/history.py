@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, get_datetime, get_first_day, getdate, now_datetime, today
 
-from bb_academy_hrms.api.shifts import _shift_types, employee_shifts, hhmm
+from bb_academy_hrms.api.shifts import _shift_types, employee_shifts, hhmm, work_days
 from bb_academy_hrms.utils import permissions as perm
 
 STATUSES = ("Present", "Absent", "Half Day", "On Leave", "Work From Home")
@@ -107,13 +107,17 @@ def get_attendance_history(employee=None, from_date=None, to_date=None, status=N
 	# per-shift verdicts (morning present, evening absent...) for split-shift staff
 	from bb_academy_hrms.api.team import _sessions, _shift_lookup, session_summary
 
+	from bb_academy_hrms.utils.no_class import no_class_sessions
+
 	shifts_on = _shift_lookup([frappe._dict(name=employee, default_shift=emp.default_shift)])
+	no_class = no_class_sessions([employee], from_date, to_date)
 	now = now_datetime()
 	for r in rows:
 		r["punches"] = punches.get(str(r.attendance_date), [])
 		logs = [frappe._dict(time=get_datetime(p["time"]), log_type=p["log_type"]) for p in r["punches"]]
 		off = r.status == "On Leave"
-		r["sessions"] = _sessions(shifts_on(r.attendance_date).get(employee, []), logs, r.attendance_date, off, now)
+		nc = no_class.get((employee, getdate(r.attendance_date)), frozenset())
+		r["sessions"] = _sessions(shifts_on(r.attendance_date).get(employee, []), logs, r.attendance_date, off, now, nc)
 
 	time_gaps(employee, emp.default_shift, rows, now)
 	day_verdicts(employee, rows, from_date, to_date)
@@ -139,6 +143,8 @@ def get_attendance_history(employee=None, from_date=None, to_date=None, status=N
 		"day_summary": day_summary(rows),
 		# allocated shifts (Shift Assignments); HRMS falls back to the default shift when none applies
 		"shifts": employee_shifts(employee, types),
+		# weekdays they come in (Monday = 0), from their holiday list's weekly offs
+		"work_days": work_days([frappe._dict(name=employee)])[employee],
 		"default_shift": {"name": default.name, "start": hhmm(default.start), "end": hhmm(default.end)}
 		if default
 		else None,
@@ -159,7 +165,9 @@ def day_verdicts(employee, rows, from_date, to_date):
 		p = permits.get((employee, getdate(r.attendance_date)))
 		r["permission"] = bool(p and (p["leave"] is not None or p["times"]))
 		flawed = bool(r.get("gaps")) or _is_partial(r)
-		r["imperfect"] = r.status in ("Absent", "Half Day") or (r.status in ("Present", "Work From Home") and flawed)
+		# a day HR called off entirely (No Class in every session) is neither perfect nor imperfect
+		called_off = bool(r.get("sessions")) and all(x["status"] == "no_class" for x in r["sessions"])
+		r["imperfect"] = not called_off and (r.status in ("Absent", "Half Day") or (r.status in ("Present", "Work From Home") and flawed))
 		r["perfect"] = r.status in ("Present", "Work From Home") and not flawed
 
 
@@ -170,7 +178,7 @@ def day_summary(rows):
 		"perfect": sum(1 for r in rows if r["perfect"]),
 		"imperfect": sum(1 for r in rows if r["imperfect"]),
 		"late": sum(1 for r in rows if any(g["kind"] == "late" for g in r["gaps"])),
-		"absent": sum(1 for r in rows if r.status == "Absent"),
+		"absent": sum(1 for r in rows if r.status == "Absent" and not all(x["status"] == "no_class" for x in r.get("sessions") or [{"status": ""}])),
 		"half_day": sum(1 for r in rows if r.status == "Half Day"),
 		"permission": sum(1 for r in rows if r["permission"]),
 	}
@@ -181,6 +189,7 @@ def time_gaps(employee, default_shift, rows, now):
 	against the day's shift sessions (same rules and grace periods as the pay cuts)."""
 	from bb_academy_hrms.api.shifts import time12
 	from bb_academy_hrms.utils import penalties as pen
+	from bb_academy_hrms.utils.no_class import no_class_sessions
 
 	for r in rows:
 		r["gaps"] = []
@@ -191,11 +200,14 @@ def time_gaps(employee, default_shift, rows, now):
 	shifts_on = pen.shift_lookup([frappe._dict(name=employee, default_shift=default_shift)], types)
 	permits = pen.approved_permissions([employee], min(days), max(days))
 	logs = pen._logs([employee], min(days), max(days)).get(employee, [])
+	no_class = no_class_sessions([employee], min(days), max(days))
 	for r in rows:
 		d = getdate(r.attendance_date)
 		if d not in days or d > getdate(now):
 			continue
-		segs = pen.day_segments(shifts_on(employee, d))
+		segs = pen.active_segments(pen.day_segments(shifts_on(employee, d)), no_class.get((employee, d), ()))
+		if not segs:
+			continue
 		day_start = get_datetime(f"{d} 00:00:00")
 		todays = pen._day_logs(logs, day_start, segs)
 		if not todays:

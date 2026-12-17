@@ -9,13 +9,12 @@ import Skeleton from "@/components/ui/Skeleton.vue"
 import { useResource } from "@/composables/useResource"
 import { formatDate, titleCase } from "@/lib/format"
 
-/** Home screen card for HR / the MD: staff who have never punched on a biometric machine. */
-const COLLAPSED = 5
+/** Home screen card for HR / the MD: staff who have never punched on a biometric machine.
+ * Only the summary shows on the home screen; the list of names opens when the button is tapped. */
 const { data, loading } = useResource((signal) => call<BiometricUnregistered>("checkin_report.get_biometric_unregistered", {}, { signal }))
 const expanded = ref(false)
 
 const people = computed(() => data.value?.employees ?? [])
-const shown = computed(() => (expanded.value ? people.value : people.value.slice(0, COLLAPSED)))
 const percent = computed(() => (data.value?.total ? Math.round((data.value.registered / data.value.total) * 100) : 0))
 
 function hint(p: BiometricPendingPerson) {
@@ -47,8 +46,8 @@ function hint(p: BiometricPendingPerson) {
 			<p class="tabular mt-1 text-xs text-ink-500">{{ data.registered }} of {{ data.total }} registered</p>
 		</div>
 
-		<ul class="divide-y divide-ink-100 border-t border-ink-100">
-			<li v-for="p in shown" :key="p.employee" class="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+		<ul v-if="expanded" id="biometric-pending-list" class="divide-y divide-ink-100 border-t border-ink-100">
+			<li v-for="p in people" :key="p.employee" class="flex items-center gap-3 px-4 py-2.5 sm:px-5">
 				<Avatar :name="p.employee_name" :image="p.image" size="sm" />
 				<div class="min-w-0 flex-1">
 					<p class="truncate text-sm font-medium text-ink-800">{{ titleCase(p.employee_name) }}</p>
@@ -69,11 +68,12 @@ function hint(p: BiometricPendingPerson) {
 		</ul>
 
 		<button
-			v-if="people.length > COLLAPSED"
 			class="flex w-full items-center justify-center gap-1 border-t border-ink-100 py-2.5 text-[13px] font-medium text-brand-500 hover:bg-ink-50"
+			:aria-expanded="expanded"
+			aria-controls="biometric-pending-list"
 			@click="expanded = !expanded"
 		>
-			{{ expanded ? "Show less" : `Show all ${people.length}` }}
+			{{ expanded ? "Hide list" : `View ${people.length} ${people.length === 1 ? "person" : "people"}` }}
 			<ChevronDown class="h-4 w-4 transition" :class="expanded && 'rotate-180'" />
 		</button>
 	</section>

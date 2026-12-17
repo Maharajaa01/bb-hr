@@ -1,0 +1,1 @@
+import{E as r,K as s}from"./index.CeRc7wwp.js";let t=0;function n(){document.body.style.overflow=t>0?"hidden":""}function u(a){let o=!1;const l=e=>{e!==o&&(o=e,t=Math.max(0,t+(e?1:-1)),n())};r(a,e=>l(!!e),{immediate:!0}),s(()=>l(!1))}export{u};

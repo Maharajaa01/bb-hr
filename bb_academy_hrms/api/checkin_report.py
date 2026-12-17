@@ -10,26 +10,51 @@ Who may use it
            optionally the check-out) at a time they choose. The punch is labelled as a
            manual entry and a comment on it records who added it and why.
 
+No Class (`mark_no_class` / `clear_no_class`, same roles as mark): HR has phoned a teacher
+that a session has no class. The session shows as "No class" and payroll treats it as unpaid
+without any penalty (utils/no_class.py, utils/penalties.py).
+
 Biometric registration (`get_biometric_unregistered`, same viewers as the report) lists
 active employees who have never punched on a biometric machine. Every active employee is
 sent to the terminals as a user automatically, but the server never learns whether a
 fingerprint or face was enrolled, so a first biometric punch is what proves it.
+
+Incomplete details (`get_incomplete_profiles`, same viewers) lists active employees whose
+record still lacks details HR has to collect from them (PROFILE_FIELDS). Someone drops off
+the list as soon as every one of those fields is filled in.
 """
 
 import frappe
 from frappe import _
-from frappe.utils import get_datetime, getdate, now_datetime, today
+from frappe.utils import add_days, get_datetime, getdate, now_datetime, today
 
 from bb_academy_hrms.api.shifts import TIME_RE
-from bb_academy_hrms.api.team import SESSIONS, _day_rows
+from bb_academy_hrms.api.team import SESSION_VERDICT_ORDER, SESSIONS, _day_rows
 from bb_academy_hrms.utils import permissions as perm
 from bb_academy_hrms.utils.checkin_source import SOURCES, source_of
+from bb_academy_hrms.utils.no_class import SESSION_KEYS, SESSION_NAMES
 
 VIEW_ROLES = ("HR Manager", "System Manager")
 MARK_ROLES = ("HR Manager", "System Manager")
 MD_DESIGNATIONS = perm.PRIVATE_DESIGNATIONS
 MANUAL_DEVICE = "BB HR · Manual entry"
 MAX_REASON = 500
+NO_CLASS_DAYS_AHEAD = 31
+BUCKETS = ("checked_in", "not_checked_in", "upcoming", "no_class", "off")
+# Employee fields HR collects from the employee, in the order they are shown.
+# Fields no one has filled in yet (blood group, PAN, marital status) are left out on purpose,
+# otherwise every employee would stay on the list; add them here once HR starts collecting them.
+PROFILE_FIELDS = (
+	("image", "Photo"),
+	("cell_number", "Mobile"),
+	("personal_email", "Personal email"),
+	("current_address", "Address"),
+	("person_to_be_contacted", "Emergency contact"),
+	("emergency_phone_number", "Emergency phone"),
+	("bank_name", "Bank name"),
+	("bank_ac_no", "Account no."),
+	("ifsc_code", "IFSC"),
+)
 
 
 def _has_role(user, roles):
@@ -88,18 +113,8 @@ def get_session_report(date=None):
 	employees = _employees()
 	rows = _day_rows(employees, date)
 	ins = _ins_with_source([e.name for e in employees], date)
-	groups = {
-		k: {
-			"session": k,
-			"label": label,
-			"checked_in": [],
-			"not_checked_in": [],
-			"upcoming": [],
-			"off": [],
-			"by_source": {s: 0 for s in SOURCES},
-		}
-		for k, label in SESSIONS
-	}
+	called_off = _no_class_notes([e.name for e in employees], date)
+	groups = {k: {"session": k, "label": label, **{b: [] for b in BUCKETS}, "by_source": {s: 0 for s in SOURCES}} for k, label in SESSIONS}
 	no_shift = 0
 	for r in rows:
 		if not r["sessions"]:
@@ -110,7 +125,7 @@ def get_session_report(date=None):
 			if not mine:
 				continue
 			statuses = {s["status"] for s in mine}
-			verdict = next(v for v in ("present", "upcoming", "absent", "off") if v in statuses)
+			verdict = next(v for v in SESSION_VERDICT_ORDER if v in statuses)
 			bucket = {"present": "checked_in", "absent": "not_checked_in"}.get(verdict, verdict)
 			first_in = next((s["first_in"] for s in mine if s["first_in"]), None)
 			source = _source_for(ins.get(r["employee"], []), first_in, mine[0]["start"]) if bucket == "checked_in" else None
@@ -129,15 +144,92 @@ def get_session_report(date=None):
 					"day_status": r["status"],
 					"leave_type": r["leave_type"],
 					"holiday": r["holiday"],
+					"no_class": called_off.get((r["employee"], key)) if bucket == "no_class" else None,
 				}
 			)
 
 	return {
 		"date": str(date),
 		"can_mark": can_mark(),
-		"sessions": [g for g in groups.values() if any(g[b] for b in ("checked_in", "not_checked_in", "upcoming", "off"))],
+		"sessions": [g for g in groups.values() if any(g[b] for b in BUCKETS)],
 		"no_shift": no_shift,
 	}
+
+
+def _no_class_notes(names, date):
+	"""{(employee, session key): {"reason", "marked_by"}} of the day's No Class entries."""
+	out = {}
+	if not names:
+		return out
+	for r in frappe.get_all(
+		"BB HR No Class",
+		filters={"employee": ["in", names], "date": date},
+		fields=["employee", "session", "reason", "marked_by"],
+		ignore_permissions=True,
+	):
+		who = frappe.db.get_value("User", r.marked_by, "full_name") if r.marked_by else None
+		out[(r.employee, SESSION_KEYS.get(r.session))] = {"reason": r.reason, "marked_by": who or r.marked_by}
+	return out
+
+
+def _no_class_target(employee, date, session):
+	"""Checks shared by mark / clear: HR role, visible active employee, a known session, a sane date."""
+	if not can_mark():
+		frappe.throw(_("Only HR Manager can mark No Class."), frappe.PermissionError)
+	if not employee or not frappe.db.exists("Employee", employee):
+		frappe.throw(_("Employee not found."), frappe.DoesNotExistError)
+	if employee in perm.hidden_employees():
+		frappe.throw(_("You are not allowed to change this employee's attendance."), frappe.PermissionError)
+	if session not in SESSION_NAMES:
+		frappe.throw(_("Pick Morning, Afternoon or Evening."))
+	date = getdate(date)
+	if date > getdate(add_days(today(), NO_CLASS_DAYS_AHEAD)):
+		frappe.throw(_("No Class can be marked at most {0} days ahead.").format(NO_CLASS_DAYS_AHEAD))
+	return date, SESSION_NAMES[session]
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_no_class(employee, date, session, reason=None):
+	"""HR told the teacher there is no class in `session` (morning / afternoon / evening) on `date`.
+
+	The session stops counting as missed: it is unpaid but carries no penalty."""
+	date, label = _no_class_target(employee, date, session)
+	emp = frappe.db.get_value("Employee", employee, ["employee_name", "status"], as_dict=True)
+	if emp.status != "Active":
+		frappe.throw(_("{0} is not an active employee.").format(emp.employee_name))
+
+	from bb_academy_hrms.api.team import _shifts_on, session_of
+	from bb_academy_hrms.api.shifts import sessions_of, to_minutes
+
+	shifts = _shifts_on([frappe._dict(name=employee, default_shift=frappe.db.get_value("Employee", employee, "default_shift"))], date).get(employee, [])
+	has_session = any(
+		session_of(a) == session for st in shifts for a, _b in sessions_of(st.name, to_minutes(st.start_time), to_minutes(st.end_time))
+	)
+	if not has_session:
+		frappe.throw(_("{0} has no {1} shift on {2}.").format(emp.employee_name, label.lower(), frappe.format(date, "Date")))
+	if frappe.db.exists("BB HR No Class", {"employee": employee, "date": date, "session": label}):
+		return {"ok": True, "message": _("{0} is already marked No Class for the {1} session.").format(emp.employee_name, label.lower())}
+
+	doc = frappe.new_doc("BB HR No Class")
+	doc.employee = employee
+	doc.date = date
+	doc.session = label
+	doc.reason = (reason or "").strip()[:MAX_REASON] or None
+	doc.marked_by = frappe.session.user
+	doc.flags.ignore_permissions = True
+	doc.insert()
+	return {"ok": True, "name": doc.name, "message": _("{0}: no class in the {1} session").format(emp.employee_name, label.lower())}
+
+
+@frappe.whitelist(methods=["POST"])
+def clear_no_class(employee, date, session):
+	"""Undo mark_no_class: the session is expected again (and judged as usual)."""
+	date, label = _no_class_target(employee, date, session)
+	names = frappe.get_all("BB HR No Class", filters={"employee": employee, "date": date, "session": label}, pluck="name", ignore_permissions=True)
+	for name in names:
+		frappe.delete_doc("BB HR No Class", name, ignore_permissions=True)
+	who = frappe.db.get_value("Employee", employee, "employee_name")
+	return {"ok": True, "message": _("{0}: {1} session is expected again").format(who, label.lower())}
 
 
 def _ins_with_source(names, date):
@@ -226,6 +318,51 @@ def get_biometric_unregistered():
 		"device": True,
 		"total": len(employees),
 		"registered": len(employees) - len(pending),
+		"employees": pending,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_incomplete_profiles():
+	"""Active employees whose details are not fully collected yet, and which ones are missing."""
+	_require_view()
+	employees = _employees()
+	names = [e.name for e in employees]
+	fields = [f for f, _label in PROFILE_FIELDS]
+	# read past Employee permissions: the MD may not read bank fields, but only learns which are blank
+	rows = (
+		{
+			r.name: r
+			for r in frappe.get_all(
+				"Employee", filters={"name": ["in", names]}, fields=["name", *fields], ignore_permissions=True
+			)
+		}
+		if names
+		else {}
+	)
+	show_phone = perm.is_hr()
+
+	pending = []
+	for e in employees:
+		row = rows.get(e.name) or {}
+		missing = [label for f, label in PROFILE_FIELDS if not str(row.get(f) or "").strip()]
+		if not missing:
+			continue
+		pending.append(
+			{
+				"employee": e.name,
+				"employee_name": e.employee_name,
+				"designation": e.designation,
+				"image": e.image,
+				"cell_number": row.get("cell_number") if show_phone else None,
+				"missing": missing,
+			}
+		)
+	pending.sort(key=lambda p: (-len(p["missing"]), (p["employee_name"] or "").lower()))
+	return {
+		"total": len(employees),
+		"complete": len(employees) - len(pending),
+		"fields": [label for _f, label in PROFILE_FIELDS],
 		"employees": pending,
 	}
 

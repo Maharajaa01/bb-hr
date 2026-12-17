@@ -140,6 +140,46 @@ def _shift_row(a, st):
 	}
 
 
+WEEK = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def work_days(employees):
+	"""{employee: [0..6]} weekdays each employee comes in (Monday = 0), from their holiday list.
+
+	A weekday counts as off when the list has weekly offs on it around today. A list that has
+	run out (no weekly offs near today) is read from its last four weeks of weekly offs.
+	A list with no weekly offs at all means every day is a working day.
+	"""
+	from bb_academy_hrms.api.holidays import holiday_list_for
+
+	by_list = {}
+	for e in employees:
+		by_list.setdefault(e.get("holiday_list") or holiday_list_for(e.name), []).append(e.name)
+	t = getdate(today())
+	out = {}
+	for hl, names in by_list.items():
+		off = set()
+		if hl:
+			dates = [
+				getdate(d)
+				for d in frappe.get_all(
+					"Holiday",
+					filters={"parent": hl, "weekly_off": 1, "holiday_date": ["<=", add_days(t, 28)]},
+					order_by="holiday_date desc",
+					limit=60,
+					pluck="holiday_date",
+					ignore_permissions=True,
+				)
+			]
+			if dates:
+				latest = dates[0]
+				off = {d.weekday() for d in dates if (latest - d).days < 28}
+		days = [d for d in range(7) if d not in off]
+		for n in names:
+			out[n] = days
+	return out
+
+
 def employee_shifts(employee, types=None):
 	"""Current and upcoming shifts of one employee, earliest first (no permission check)."""
 	types = types or _shift_types()
@@ -268,10 +308,14 @@ def get_planner():
 	employees = frappe.get_all(
 		"Employee",
 		filters={"status": "Active"},
-		fields=["name", "employee_name", "designation", "department", "image"],
+		fields=["name", "employee_name", "designation", "department", "image", "holiday_list"],
 		order_by="employee_name asc",
 		ignore_permissions=True,
 	)
+	days = work_days(employees)
+	for e in employees:
+		e.work_days = days.get(e.name, list(range(7)))
+		e.pop("holiday_list", None)
 	by_emp = {}
 	for a in _assignments([e.name for e in employees]):
 		st = types.get(a.shift_type)

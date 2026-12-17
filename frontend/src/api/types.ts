@@ -20,6 +20,8 @@ export interface SessionInfo {
 		checkin_report?: boolean
 		/** HR Manager, System Manager: may add a check-in manually */
 		manual_checkin?: boolean
+		/** Managing Director (or Administrator): may open other employees' salary slips */
+		salary_all?: boolean
 	}
 	today?: string
 	desk_access?: boolean
@@ -203,7 +205,7 @@ export interface AttendanceGap {
 
 export interface SessionSummary {
 	/** only sessions the employee had a shift in */
-	sessions: { session: SessionKey; label: string; present: number; absent: number; off: number; upcoming: number }[]
+	sessions: { session: SessionKey; label: string; present: number; absent: number; off: number; upcoming: number; no_class: number }[]
 	/** days present in one session, absent in another */
 	partial: number
 }
@@ -228,6 +230,8 @@ export interface AttendanceHistory {
 	day_summary: { perfect: number; imperfect: number; late: number; absent: number; half_day: number; permission: number }
 	/** current and upcoming shift allocations */
 	shifts: PlannerShift[]
+	/** weekdays they come in, Monday = 0 … Sunday = 6 */
+	work_days: number[]
 	/** Employee's default shift, used by HRMS on days without an allocation */
 	default_shift: { name: string; start: string; end: string } | null
 	today: string
@@ -266,6 +270,8 @@ export interface PermissionDay {
 	absent_penalty: number
 	permitted: number
 	unpermitted: number
+	/** minutes of No Class sessions cut at 1x */
+	no_class?: number
 	note: string
 	gaps: PermissionGap[]
 }
@@ -274,6 +280,7 @@ export interface PermissionDeductions {
 	absent_days: number
 	permitted_minutes: number
 	unpermitted_minutes: number
+	no_class_minutes?: number
 	daily_rate: number
 	days: PermissionDay[]
 }
@@ -343,7 +350,8 @@ export interface TeamSession {
 	shift_type: string
 	start: string
 	end: string
-	status: "present" | "absent" | "upcoming" | "off"
+	/** no_class: HR told them there is no class in this session (unpaid, no penalty) */
+	status: "present" | "absent" | "upcoming" | "off" | "no_class"
 	first_in: string | null
 }
 
@@ -405,6 +413,51 @@ export interface Directory {
 	page: number
 	page_length: number
 	is_hr?: boolean
+	/** Managing Director only: show each row's salary slip link */
+	can_view_salaries?: boolean
+}
+
+export interface StaffBrief {
+	name: string
+	employee_name: string
+	designation: string | null
+	image: string | null
+}
+
+/** One staff member opened from the directory. Personal fields come only when `full` (HR or self). */
+export interface StaffProfile {
+	employee: {
+		name: string
+		employee_name: string
+		designation: string | null
+		department: string | null
+		branch: string | null
+		company: string | null
+		image: string | null
+		date_of_joining: string | null
+		cell_number: string | null
+		hierarchy_title: string | null
+		hierarchy_group: string | null
+		employment_type?: string | null
+		grade?: string | null
+		gender?: string | null
+		date_of_birth?: string | null
+		blood_group?: string | null
+		company_email?: string | null
+		personal_email?: string | null
+		current_address?: string | null
+		person_to_be_contacted?: string | null
+		emergency_phone_number?: string | null
+		relation?: string | null
+		has_login?: boolean
+	}
+	manager: StaffBrief | null
+	reports: StaffBrief[]
+	is_self: boolean
+	full: boolean
+	is_hr: boolean
+	can_view_salary: boolean
+	can_view_attendance: boolean
 }
 
 // ---------------------------------------------------------------- shift planner
@@ -427,6 +480,8 @@ export interface PlannerEmployee {
 	department: string | null
 	image: string | null
 	shifts: PlannerShift[]
+	/** weekdays they come in, Monday = 0 … Sunday = 6 (from their holiday list's weekly offs) */
+	work_days: number[]
 }
 
 export interface PlannerShiftType {
@@ -504,7 +559,7 @@ export interface PermissionSummary {
 	active: boolean
 	rules_from: string | null
 	month: string
-	totals: { absent_days: number; permitted_minutes: number; unpermitted_minutes: number } | null
+	totals: { absent_days: number; permitted_minutes: number; unpermitted_minutes: number; no_class_minutes?: number; no_class_days?: number } | null
 	days: PermissionDay[]
 }
 
@@ -521,6 +576,8 @@ export interface SessionReportPerson {
 	day_status: string
 	leave_type: string | null
 	holiday: string | null
+	/** set in the no_class bucket: why, and which HR user marked it */
+	no_class: { reason: string | null; marked_by: string | null } | null
 }
 
 export type CheckinSource = "Mobile" | "Biometric" | "Manual"
@@ -531,6 +588,8 @@ export interface SessionReportGroup {
 	checked_in: SessionReportPerson[]
 	not_checked_in: SessionReportPerson[]
 	upcoming: SessionReportPerson[]
+	/** HR told them there is no class this session */
+	no_class: SessionReportPerson[]
 	off: SessionReportPerson[]
 	by_source: Record<CheckinSource, number>
 }
@@ -564,6 +623,25 @@ export interface BiometricUnregistered {
 	total: number
 	registered: number
 	employees: BiometricPendingPerson[]
+}
+
+export interface IncompleteProfilePerson {
+	employee: string
+	employee_name: string
+	designation: string | null
+	image: string | null
+	/** HR only */
+	cell_number: string | null
+	/** labels of the details still to collect */
+	missing: string[]
+}
+
+export interface IncompleteProfiles {
+	total: number
+	complete: number
+	/** every detail that is checked, in display order */
+	fields: string[]
+	employees: IncompleteProfilePerson[]
 }
 
 export interface ManualCheckinResult {

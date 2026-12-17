@@ -42,6 +42,8 @@ function tone(date: string) {
 			return "bg-danger-soft text-ink-900"
 		case "On Leave":
 			return "bg-warning-soft text-ink-900"
+		case "No Class":
+			return "bg-violet-100 text-ink-900"
 		case "Half Day":
 			return "bg-gradient-to-br from-success-soft from-50% to-white to-50% text-ink-900 ring-1 ring-inset ring-success-soft"
 		default:
@@ -68,11 +70,13 @@ function tone(date: string) {
 					class="relative mx-auto grid aspect-square w-full max-w-10 place-items-center rounded-lg text-[15px] transition"
 					:class="[
 						selected === c.date ? '!bg-brand-500 !text-white' : tone(c.date),
-						c.date === todayIso && selected !== c.date ? '!text-brand-500 font-semibold' : '',
+						c.date === todayIso ? '!bg-brand-800 !text-white font-bold shadow-md' : '',
+						c.date === todayIso && selected === c.date ? 'ring-2 ring-inset ring-white/80' : '',
 						c.date > todayIso ? 'opacity-40' : '',
 					]"
 					:aria-label="`${formatDate(c.date)}${statuses[c.date] ? ': ' + statuses[c.date] : ''}${marks?.[c.date]?.length ? ', ' + marks[c.date].map((k) => GAP_META[k].label).join(', ') : ''}`"
 					:aria-pressed="selected === c.date"
+					:aria-current="c.date === todayIso ? 'date' : undefined"
 					@click="selected = selected === c.date ? null : c.date"
 				>
 					{{ c.day }}
@@ -86,6 +90,7 @@ function tone(date: string) {
 			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-success-soft ring-1 ring-success/30" />Present</span>
 			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-danger-soft ring-1 ring-danger/30" />Absent</span>
 			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-warning-soft ring-1 ring-warning/40" />Leave</span>
+			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-violet-100 ring-1 ring-violet-300" />No class</span>
 			<span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-gradient-to-br from-success-soft from-50% to-white to-50% ring-1 ring-success/30" />Half day</span>
 			<template v-if="marks"><span v-for="k in GAP_KINDS" :key="k" class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full" :class="GAP_META[k].dot" />{{ GAP_META[k].label }}</span></template>
 		</div>

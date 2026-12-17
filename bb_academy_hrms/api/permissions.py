@@ -435,7 +435,13 @@ def get_my_summary(month=None):
 		"active": True,
 		"rules_from": str(start),
 		"month": str(ref)[:7],
-		"totals": {"absent_days": t.absent_days, "permitted_minutes": t.permitted_minutes, "unpermitted_minutes": t.unpermitted_minutes},
+		"totals": {
+			"absent_days": t.absent_days,
+			"permitted_minutes": t.permitted_minutes,
+			"unpermitted_minutes": t.unpermitted_minutes,
+			"no_class_minutes": t.no_class_minutes,
+			"no_class_days": sum(1 for d in days if d.status == "no_class"),
+		},
 		"days": [
 			{
 				"date": d.date,
@@ -443,6 +449,7 @@ def get_my_summary(month=None):
 				"absent_penalty": d.absent_penalty,
 				"permitted": d.permitted,
 				"unpermitted": d.unpermitted,
+				"no_class": d.no_class,
 				"note": d.note,
 				"gaps": [
 					{"kind": g.kind, "label": penalties.KIND_LABEL[g.kind], "start": hhmm(g.start), "end": hhmm(g.end), "minutes": g.minutes, "permitted": g.permitted, "unpermitted": g.unpermitted, "session": g.session}
@@ -450,6 +457,6 @@ def get_my_summary(month=None):
 				],
 			}
 			for d in days
-			if d.absent_penalty or d.permitted or d.unpermitted or d.status == "absent"
+			if d.absent_penalty or d.permitted or d.unpermitted or d.no_class or d.status in ("absent", "no_class")
 		],
 	}

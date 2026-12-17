@@ -11,6 +11,7 @@ import EditShiftSheet from "@/components/shifts/EditShiftSheet.vue"
 import EmployeeShiftsSheet from "@/components/shifts/EmployeeShiftsSheet.vue"
 import ShiftChip from "@/components/shifts/ShiftChip.vue"
 import ShiftTypeSheet from "@/components/shifts/ShiftTypeSheet.vue"
+import WorkDays from "@/components/shifts/WorkDays.vue"
 import AppBar from "@/components/ui/AppBar.vue"
 import AppButton from "@/components/ui/AppButton.vue"
 import Avatar from "@/components/ui/Avatar.vue"
@@ -256,6 +257,7 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 						<button v-else type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-danger/40 bg-danger-soft/50 px-2.5 py-1.5 text-[13px] font-medium text-danger-dark hover:bg-danger-soft" @click="openAllocate(e)">
 							<UserX class="h-4 w-4" /> No shift yet — add one
 						</button>
+						<WorkDays v-if="e.work_days" :days="e.work_days" compact class="mt-1.5" />
 					</div>
 					<DayTimeline v-if="e.shifts.length" :items="e.shifts.filter((s) => s.from_date <= data!.today)" :height="isDesktop ? 'md' : 'sm'" class="col-span-2 row-start-3 mt-2 pl-10 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0 lg:pl-0" />
 				</li>

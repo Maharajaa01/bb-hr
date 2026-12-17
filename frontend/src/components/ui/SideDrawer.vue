@@ -4,6 +4,7 @@ import { watch } from "vue"
 import { useRoute } from "vue-router"
 
 import { useNav } from "@/composables/useNav"
+import { useScrollLock } from "@/composables/useScrollLock"
 import { titleCase } from "@/lib/format"
 import { useSession } from "@/stores/session"
 import { useUi } from "@/stores/ui"
@@ -14,7 +15,7 @@ const ui = useUi()
 const session = useSession()
 const route = useRoute()
 const { items } = useNav()
-watch(() => ui.drawerOpen, (v) => (document.body.style.overflow = v ? "hidden" : ""))
+useScrollLock(() => ui.drawerOpen)
 watch(() => route.fullPath, () => (ui.drawerOpen = false))
 </script>
 

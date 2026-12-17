@@ -17,6 +17,7 @@ export const useSession = defineStore("session", () => {
 	const isHr = computed(() => !!info.value?.roles?.is_hr)
 	const hasTeamAccess = computed(() => isManager.value || isHr.value)
 	const canViewCheckinReport = computed(() => !!info.value?.roles?.checkin_report)
+	const canViewAllSalaries = computed(() => !!info.value?.roles?.salary_all)
 	const canMarkCheckin = computed(() => !!info.value?.roles?.manual_checkin)
 	const displayName = computed(() => employee.value?.employee_name || user.value?.full_name || "")
 
@@ -45,5 +46,5 @@ export const useSession = defineStore("session", () => {
 		window.location.replace("/bbhr/login")
 	}
 
-	return { info, loaded, user, employee, isLoggedIn, isEmployee, isManager, isHr, hasTeamAccess, canViewCheckinReport, canMarkCheckin, displayName, load, login, logout }
+	return { info, loaded, user, employee, isLoggedIn, isEmployee, isManager, isHr, hasTeamAccess, canViewCheckinReport, canViewAllSalaries, canMarkCheckin, displayName, load, login, logout }
 })

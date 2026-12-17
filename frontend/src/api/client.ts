@@ -86,6 +86,39 @@ export function errorFromPayload(status: number, payload: Record<string, unknown
 export interface CallOptions {
 	method?: "GET" | "POST"
 	signal?: AbortSignal
+	/** Give up after this many ms (default 30 s) so a stalled connection never leaves a spinner running forever. */
+	timeoutMs?: number
+}
+
+const DEFAULT_TIMEOUT_MS = 30_000
+const TIMEOUT_MESSAGE = "The server is taking too long to respond. Check your connection and try again."
+
+/**
+ * fetch() with a time limit. A caller's own abort is rethrown as AbortError;
+ * running out of time becomes an ApiError the screens already know how to show.
+ */
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
+	const controller = new AbortController()
+	let timedOut = false
+	const timer = setTimeout(() => {
+		timedOut = true
+		controller.abort()
+	}, timeoutMs)
+	const outer = init.signal
+	const onOuterAbort = () => controller.abort()
+	if (outer) {
+		if (outer.aborted) controller.abort()
+		else outer.addEventListener("abort", onOuterAbort, { once: true })
+	}
+	try {
+		return await fetch(url, { ...init, signal: controller.signal })
+	} catch (e) {
+		if (timedOut) throw new ApiError(TIMEOUT_MESSAGE)
+		throw e
+	} finally {
+		clearTimeout(timer)
+		outer?.removeEventListener("abort", onOuterAbort)
+	}
 }
 
 export async function call<T>(name: string, args: Record<string, unknown> = {}, opts: CallOptions = {}): Promise<T> {
@@ -110,9 +143,9 @@ export async function call<T>(name: string, args: Record<string, unknown> = {}, 
 
 	let response: Response
 	try {
-		response = await fetch(url, init)
+		response = await fetchWithTimeout(url, init, opts.timeoutMs)
 	} catch (e) {
-		if ((e as Error).name === "AbortError") throw e
+		if (e instanceof ApiError || (e as Error).name === "AbortError") throw e
 		throw new ApiError("Cannot reach the server. Check your connection and try again.")
 	}
 
@@ -144,13 +177,14 @@ export function fileUrl(name: string, args: Record<string, string>): string {
 export async function login(usr: string, pwd: string): Promise<void> {
 	let response: Response
 	try {
-		response = await fetch("/api/method/login", {
+		response = await fetchWithTimeout("/api/method/login", {
 			method: "POST",
 			credentials: "same-origin",
 			headers: { "Content-Type": "application/json", Accept: "application/json" },
 			body: JSON.stringify({ usr, pwd }),
 		})
-	} catch {
+	} catch (e) {
+		if (e instanceof ApiError) throw e
 		throw new ApiError("Cannot reach the server. Check your connection and try again.")
 	}
 	if (!response.ok) {
@@ -162,7 +196,7 @@ export async function login(usr: string, pwd: string): Promise<void> {
 
 export async function logout(): Promise<void> {
 	const token = csrfToken()
-	await fetch("/api/method/logout", {
+	await fetchWithTimeout("/api/method/logout", {
 		method: "POST",
 		credentials: "same-origin",
 		headers: token ? { "X-Frappe-CSRF-Token": token } : {},

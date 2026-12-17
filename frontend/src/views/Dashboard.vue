@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import {
+	BadgeCheck,
 	Briefcase,
 	CalendarCheck,
 	CalendarX,
+	Check,
+	ChevronRight,
+	ClipboardList,
 	Clock,
 	Clock4,
 	Coffee,
@@ -11,6 +15,7 @@ import {
 	MoreHorizontal,
 	PartyPopper,
 	ScrollText,
+	X,
 } from "lucide-vue-next"
 import { type Component, computed, ref, watch } from "vue"
 
@@ -18,16 +23,18 @@ import { call } from "@/api/client"
 import type { AttendanceHistory, Dashboard } from "@/api/types"
 import AttendanceCalendar from "@/components/AttendanceCalendar.vue"
 import BiometricPendingCard from "@/components/BiometricPendingCard.vue"
+import IncompleteProfilesCard from "@/components/IncompleteProfilesCard.vue"
 import AppBar from "@/components/ui/AppBar.vue"
 import Avatar from "@/components/ui/Avatar.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
 import QuickLinkTile, { type QuickLinkTone } from "@/components/ui/QuickLinkTile.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
-import StatTile from "@/components/ui/StatTile.vue"
 import StatusBadge from "@/components/ui/StatusBadge.vue"
 import { useNav } from "@/composables/useNav"
+import { NAV_TONES } from "@/layouts/navigation"
 import { useResource } from "@/composables/useResource"
 import { formatDate, formatHours, formatTime, greeting, isoDate, ordinalDate, titleCase } from "@/lib/format"
+import { GAP_KINDS } from "@/lib/gaps"
 import { useSession } from "@/stores/session"
 import { useUi } from "@/stores/ui"
 
@@ -45,26 +52,41 @@ const att = useResource((signal) => {
 })
 watch(month, () => att.reload())
 const statuses = computed(() => Object.fromEntries((att.data.value?.rows ?? []).map((r) => [r.attendance_date, r.status])))
+/** late / early exit / in-between dots under each calendar day */
+const marks = computed(() => Object.fromEntries((att.data.value?.rows ?? []).map((r) => [r.attendance_date, GAP_KINDS.filter((k) => (r.gaps ?? []).some((g) => g.kind === k))])))
 
-const TILE_TONES: Record<string, QuickLinkTone> = {
-	"/check-in": "brand",
-	"/attendance": "success",
-	"/salary": "brand",
-	"/permissions": "warning",
-	"/holidays": "lavender",
-	"/hierarchy": "lavender",
-	"/directory": "brand",
-	"/team": "success",
-	"/approvals": "warning",
-	"/hr": "lavender",
-	"/hr/shifts": "brand",
+/** Month at a glance is always the current month, whichever month the calendar is showing */
+const thisMonth = month.value
+const dayCounts = ref<AttendanceHistory["day_summary"] | null>(null)
+watch(
+	() => att.data.value,
+	(d) => {
+		if (d?.from_date.startsWith(thisMonth)) dayCounts.value = d.day_summary
+	},
+	{ immediate: true },
+)
+/** opens My Attendance for this month, showing only the matching days */
+function glanceLink(status: string) {
+	return { path: "/attendance", query: { year: now.getFullYear(), month: now.getMonth() + 1, status } }
 }
+const presentPct = computed(() => {
+	const m = data.value?.month
+	if (!m?.working_days_so_far) return 0
+	return Math.min(100, Math.round(((m.present + m.half_day) / m.working_days_so_far) * 100))
+})
+/** the four things that cut pay, in plain words; counts come from the dashboard's month breakdown */
+const ISSUES = [
+	{ key: "absent", label: "Absent", what: "Days you did not come in", one: "day", many: "days", icon: CalendarX, tone: "bg-danger-soft text-danger", filter: "Absent" },
+	{ key: "late", label: "Late in", what: "Came in after your shift started", one: "time", many: "times", icon: Clock4, tone: "bg-warning-soft text-warning-deep", filter: "gap:late" },
+	{ key: "early", label: "Early out", what: "Left before your shift ended", one: "time", many: "times", icon: LogOut, tone: "bg-brand-50 text-brand-600", filter: "gap:early" },
+	{ key: "between", label: "In between", what: "Stepped out during your shift", one: "time", many: "times", icon: Coffee, tone: "bg-lavender text-lavender-deep", filter: "gap:between" },
+] as const
 
 type Tile = { to: string; label: string; icon: Component; tone: QuickLinkTone }
 const tiles = computed<Tile[]>(() => [
 	...items.value
 		.filter((i) => i.to !== "/" && i.to !== "/profile")
-		.map((i) => ({ to: i.to, label: i.label, icon: i.icon, tone: TILE_TONES[i.to] ?? "brand" })),
+		.map((i) => ({ to: i.to, label: i.label, icon: i.icon, tone: NAV_TONES[i.to] ?? "brand" })),
 	{ to: "/salary-rules", label: "Salary Rules", icon: ScrollText, tone: "warning" },
 ])
 
@@ -169,37 +191,102 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 		<ErrorState v-if="error && !data" class="mt-5" :error="error" :retrying="loading" @retry="reload" />
 
 		<!-- HR / MD: staff to chase up for biometric registration -->
-		<BiometricPendingCard v-if="session.canViewCheckinReport" class="mt-5" />
+		<template v-if="session.canViewCheckinReport">
+			<BiometricPendingCard class="mt-5" />
+
+			<!-- HR / MD: today's check-in / check-out report -->
+			<RouterLink
+				to="/check-in-report"
+				class="mt-5 flex items-center gap-3 rounded-2xl border border-ink-200/90 bg-white px-4 py-3.5 shadow-card transition hover:bg-ink-50 active:scale-[.99] sm:px-5"
+			>
+				<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+					<ClipboardList class="h-5 w-5" />
+				</span>
+				<span class="min-w-0 flex-1">
+					<span class="section-title block">Check In / Check Out Report</span>
+					<span class="mt-0.5 block truncate text-[13px] text-ink-500">See who has checked in and out today</span>
+				</span>
+				<ChevronRight class="h-5 w-5 shrink-0 text-ink-400" />
+			</RouterLink>
+
+			<!-- HR / MD: staff whose details are still to be collected -->
+			<IncompleteProfilesCard class="mt-5" />
+		</template>
 
 		<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
 			<!-- Left column: Monthly summary + Quick Links -->
 			<div class="space-y-6">
-				<section v-if="data">
-					<div class="mb-3 flex items-baseline justify-between">
-						<h2 class="section-title">This Month</h2>
-						<span class="text-[13px] text-ink-500">{{ data.month.month }}</span>
+				<!-- this month in one card: perfect vs imperfect days, present, and each thing that cuts pay -->
+				<section v-if="data" class="card p-3.5 sm:p-4" aria-labelledby="glance-title">
+					<div class="flex items-baseline justify-between gap-2">
+						<h2 id="glance-title" class="section-title flex items-center gap-2"><BadgeCheck class="h-5 w-5 text-brand-500" /> Month at a glance</h2>
+						<span class="shrink-0 text-[13px] text-ink-500">{{ data.month.month }}</span>
 					</div>
-					<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-						<StatTile
-							label="Present"
-							:value="data.month.present + data.month.half_day"
-							:hint="data.month.working_days_so_far ? `of ${data.month.working_days_so_far} days` : undefined"
-							:icon="CalendarCheck"
-							tone="success"
-						/>
-						<StatTile label="Worked" :value="formatHours(data.month.total_hours)" hint="this month" :icon="Clock" tone="neutral" />
-						<StatTile
-							label="Absent"
-							:value="data.month.breakdown.absent.count"
-							:split="{ with: data.month.breakdown.absent.with_permission, without: data.month.breakdown.absent.without_permission }"
-							:icon="CalendarX"
-							tone="danger"
-						/>
-						<StatTile label="Late In" :value="data.month.breakdown.late.count" :split="{ with: data.month.breakdown.late.with_permission, without: data.month.breakdown.late.without_permission }" :icon="Clock4" tone="warning" />
-						<StatTile label="Early Out" :value="data.month.breakdown.early.count" :split="{ with: data.month.breakdown.early.with_permission, without: data.month.breakdown.early.without_permission }" :icon="LogOut" tone="info" />
-						<StatTile label="In Between" :value="data.month.breakdown.between.count" :split="{ with: data.month.breakdown.between.with_permission, without: data.month.breakdown.between.without_permission }" :icon="Coffee" tone="gold" />
+					<p class="mt-0.5 text-[12px] text-ink-500">So far this month · tap anything to see those days</p>
+
+					<!-- 1. how the days went -->
+					<div class="mt-3 grid grid-cols-2 gap-2">
+						<RouterLink :to="glanceLink('day:perfect')" class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 hover:bg-emerald-50">
+							<p class="text-[13px] font-semibold text-ink-700">Perfect days</p>
+							<span class="tabular mt-1 block text-2xl font-semibold text-emerald-700">{{ dayCounts ? dayCounts.perfect : "–" }}</span>
+							<span class="text-[12px] text-ink-600">On time, full shift, never stepped out</span>
+						</RouterLink>
+						<RouterLink :to="glanceLink('day:imperfect')" class="rounded-2xl border border-red-200 bg-red-50/50 p-3 hover:bg-red-50">
+							<p class="text-[13px] font-semibold text-ink-700">Imperfect days</p>
+							<span class="tabular mt-1 block text-2xl font-semibold text-red-700">{{ dayCounts ? dayCounts.imperfect : "–" }}</span>
+							<span class="text-[12px] text-ink-600">Late, absent, half day, left early or stepped out</span>
+						</RouterLink>
 					</div>
 
+					<!-- 2. present out of the working days so far -->
+					<RouterLink :to="glanceLink('Present')" class="mt-2 block rounded-2xl border border-ink-200 p-3 hover:bg-ink-50">
+						<div class="flex items-baseline justify-between gap-2">
+							<span class="flex items-center gap-2 text-[13px] font-semibold text-ink-700"><CalendarCheck class="h-4 w-4 text-success" /> Present</span>
+							<span class="text-[13px] text-ink-600">
+								<b class="tabular text-lg text-ink-900">{{ data.month.present + data.month.half_day }}</b>
+								<template v-if="data.month.working_days_so_far"> of {{ data.month.working_days_so_far }} working days</template>
+							</span>
+						</div>
+						<div v-if="data.month.working_days_so_far" class="mt-2 h-2 overflow-hidden rounded-full bg-ink-100" role="progressbar" :aria-valuenow="presentPct" aria-valuemin="0" aria-valuemax="100" aria-label="Days present">
+							<div class="h-full rounded-full bg-success" :style="{ width: `${presentPct}%` }" />
+						</div>
+						<p v-if="data.month.half_day" class="mt-1.5 text-[12px] text-ink-500">Includes {{ data.month.half_day }} half {{ data.month.half_day === 1 ? "day" : "days" }}</p>
+					</RouterLink>
+
+					<!-- 3. what cut into the month, with / without permission -->
+					<p class="mb-1 mt-4 text-[12px] font-semibold uppercase tracking-wide text-ink-500">What went wrong</p>
+					<ul class="divide-y divide-ink-100">
+						<li v-for="i in ISSUES" :key="i.key">
+							<RouterLink :to="glanceLink(i.filter)" class="-mx-2 flex items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-ink-50">
+								<span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg" :class="i.tone"><component :is="i.icon" class="h-4 w-4" /></span>
+								<span class="min-w-0 flex-1">
+									<span class="flex items-baseline justify-between gap-2">
+										<span class="font-medium text-ink-800">{{ i.label }}</span>
+										<span class="shrink-0 text-[13px] text-ink-500">
+											<b class="tabular text-lg" :class="data.month.breakdown[i.key].count ? 'text-ink-900' : 'text-ink-400'">{{ data.month.breakdown[i.key].count }}</b>
+											{{ data.month.breakdown[i.key].count === 1 ? i.one : i.many }}
+										</span>
+									</span>
+									<span class="block text-[12px] text-ink-500">{{ i.what }}</span>
+									<span v-if="data.month.breakdown[i.key].count" class="mt-1.5 flex flex-wrap gap-1.5 text-[12px]">
+										<span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5" :class="data.month.breakdown[i.key].with_permission ? 'bg-success-soft text-success' : 'bg-ink-50 text-ink-400'">
+											<Check class="h-3 w-3" stroke-width="3" /><b class="tabular">{{ data.month.breakdown[i.key].with_permission }}</b> with permission
+										</span>
+										<span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5" :class="data.month.breakdown[i.key].without_permission ? 'bg-danger-soft text-danger' : 'bg-ink-50 text-ink-400'">
+											<X class="h-3 w-3" stroke-width="3" /><b class="tabular">{{ data.month.breakdown[i.key].without_permission }}</b> without permission
+										</span>
+									</span>
+								</span>
+							</RouterLink>
+						</li>
+					</ul>
+
+					<!-- what "with / without permission" means for pay -->
+					<div class="mt-3 rounded-xl bg-ink-50 px-3 py-2.5 text-[12px] leading-relaxed text-ink-600">
+						<p><Check class="inline h-3 w-3 text-success" stroke-width="3" /> <b class="text-ink-800">With permission</b>: you had an approved permission or leave. Normal salary deduction (1×).</p>
+						<p class="mt-0.5"><X class="inline h-3 w-3 text-danger" stroke-width="3" /> <b class="text-ink-800">Without permission</b>: nothing was approved. Double deduction (2×).</p>
+						<RouterLink to="/salary-rules" class="mt-1 inline-block font-semibold text-brand-600 hover:text-brand-700">See salary rules →</RouterLink>
+					</div>
 				</section>
 				<div v-else-if="!error" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
 					<Skeleton v-for="i in 6" :key="i" card :lines="3" />
@@ -225,7 +312,7 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 						<h2 class="section-title">Attendance</h2>
 						<RouterLink to="/attendance" class="text-[13px] font-medium text-brand-500 hover:text-brand-600">View all</RouterLink>
 					</div>
-					<AttendanceCalendar v-model:month="month" v-model:selected="selectedDay" :statuses="statuses" :loading="att.loading.value" legend />
+					<AttendanceCalendar v-model:month="month" v-model:selected="selectedDay" :statuses="statuses" :marks="marks" :loading="att.loading.value" legend />
 					<p v-if="selectedDay" class="mt-2 text-center text-[13px] text-ink-500">{{ formatDate(selectedDay, { weekday: true }) }}: {{ statuses[selectedDay] || "Nothing recorded" }}</p>
 				</section>
 			</div>

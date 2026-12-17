@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { datesOverlap, duration, fromParts, isOvernight, periodOf, segments, shiftName, time12, timesOverlap, toParts } from "@/lib/shifts"
+import { datesOverlap, duration, fromParts, isOvernight, periodOf, segments, shiftName, time12, timesOverlap, toParts, workDaysLabel } from "@/lib/shifts"
 
 describe("shift overlap (mirrors api/shifts.py)", () => {
 	it("flags shifts that share time", () => {
@@ -49,5 +49,15 @@ describe("shift display", () => {
 	it("splits overnight bars", () => {
 		expect(segments("06:00", "12:00")).toEqual([{ left: 25, width: 25 }])
 		expect(segments("18:00", "06:00")).toEqual([{ left: 75, width: 25 }, { left: 0, width: 25 }])
+	})
+})
+
+describe("working days label", () => {
+	it("names the days an employee comes in", () => {
+		expect(workDaysLabel([6])).toBe("Sunday only")
+		expect(workDaysLabel([0, 1, 2, 3, 4, 5, 6])).toBe("Every day")
+		expect(workDaysLabel([0, 1, 2, 3, 4, 5])).toBe("Monday – Saturday")
+		expect(workDaysLabel([0, 1])).toBe("Monday & Tuesday")
+		expect(workDaysLabel([0, 2, 4], true)).toBe("Mon, Wed & Fri")
 	})
 })

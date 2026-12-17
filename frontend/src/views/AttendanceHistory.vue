@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BadgeCheck, CalendarCheck, CalendarClock, CalendarX, Camera, Clock4, ListFilter, Plane, Plus, Split, Sun, Sunrise, Sunset } from "lucide-vue-next"
+import { CalendarClock, Camera, ListFilter, Plus, Split, Sun, Sunrise, Sunset } from "lucide-vue-next"
 import { useMediaQuery } from "@vueuse/core"
 import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
@@ -13,6 +13,7 @@ import AllocateSheet from "@/components/shifts/AllocateSheet.vue"
 import DayTimeline from "@/components/shifts/DayTimeline.vue"
 import EditShiftSheet from "@/components/shifts/EditShiftSheet.vue"
 import ShiftList from "@/components/shifts/ShiftList.vue"
+import WorkDays from "@/components/shifts/WorkDays.vue"
 import AppBar from "@/components/ui/AppBar.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
@@ -21,12 +22,11 @@ import IconButton from "@/components/ui/IconButton.vue"
 import LogTable from "@/components/ui/LogTable.vue"
 import Segmented from "@/components/ui/Segmented.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
-import StatCard from "@/components/ui/StatCard.vue"
 import StatusBadge from "@/components/ui/StatusBadge.vue"
 import { useResource } from "@/composables/useResource"
 import { clock, formatDate, formatHours, formatTime, isoDate, parseLocal, titleCase } from "@/lib/format"
 import { GAP_KINDS, GAP_META } from "@/lib/gaps"
-import { SESSION_HINT, SESSION_LABEL, isPartial } from "@/lib/sessions"
+import { SESSION_HINT, SESSION_LABEL, SESSION_VERDICT_ORDER, isCalledOff, isPartial } from "@/lib/sessions"
 import { minutesLabel, time12, timeRange, workedMinutes } from "@/lib/shifts"
 import { useSession } from "@/stores/session"
 import { useToasts } from "@/stores/toast"
@@ -68,7 +68,7 @@ watch(month, () => {
 /** the day's verdict for one session: present wins over absent if the person has two shifts in it */
 function verdictFor(r: AttendanceRow, key: SessionKey): TeamSession["status"] | null {
 	const st = new Set(r.sessions.filter((s) => s.session === key).map((s) => s.status))
-	return (["present", "upcoming", "absent", "off"] as const).find((v) => st.has(v)) ?? null
+	return SESSION_VERDICT_ORDER.find((v) => st.has(v)) ?? null
 }
 /** gaps carry their session as "6:15 AM - 7:45 AM" */
 function gapsOf(r: AttendanceRow) {
@@ -77,7 +77,7 @@ function gapsOf(r: AttendanceRow) {
 	return (r.gaps ?? []).filter((g) => labels.has(g.session))
 }
 const SHIFT_ICON = { morning: Sunrise, afternoon: Sun, evening: Sunset } as const
-const VERDICT_STATUS = { present: "Present", absent: "Absent", off: "On Leave" } as const
+const VERDICT_STATUS = { present: "Present", absent: "Absent", off: "On Leave", no_class: "No Class" } as const
 /** the month's rows for the chosen shift (all rows when no shift is chosen) */
 const shiftRows = computed(() => (data.value?.rows ?? []).filter((r) => !shiftKey.value || verdictFor(r, shiftKey.value)))
 const shiftOptions = computed(() =>
@@ -99,16 +99,13 @@ const shiftLabel = computed(() => (shiftKey.value ? SESSION_LABEL[shiftKey.value
 const statuses = computed(() =>
 	Object.fromEntries(
 		shiftRows.value.map((r) => {
-			if (!shiftKey.value) return [r.attendance_date, r.status]
+			if (!shiftKey.value) return [r.attendance_date, isCalledOff(r.sessions) ? "No Class" : r.status]
 			const v = verdictFor(r, shiftKey.value)
 			return [r.attendance_date, v && v !== "upcoming" ? VERDICT_STATUS[v] : ""]
 		}),
 	),
 )
 const marks = computed(() => Object.fromEntries(shiftRows.value.map((r) => [r.attendance_date, GAP_KINDS.filter((k) => gapsOf(r).some((g) => g.kind === k))])))
-const gapMinutes = (r: AttendanceRow, k: GapKind) => gapsOf(r).filter((g) => g.kind === k).reduce((t, g) => t + g.minutes, 0)
-const gapTotals = computed(() => Object.fromEntries(GAP_KINDS.map((k) => [k, shiftRows.value.reduce((t, r) => t + gapMinutes(r, k), 0)])) as Record<GapKind, number>)
-const gapDays = computed(() => Object.fromEntries(GAP_KINDS.map((k) => [k, shiftRows.value.filter((r) => gapsOf(r).some((g) => g.kind === k)).length])) as Record<GapKind, number>)
 /** status filter: an Attendance status, "Partial", "day:<perfect|imperfect|permission>", "gap:<late|early|between>", or "<session>:<present|absent>" */
 const DAY_FILTERS = { "day:perfect": "Perfect days", "day:imperfect": "Imperfect days", "day:permission": "Days with permission" } as const
 /** perfect / imperfect: for the whole day, or with a shift chosen for that shift alone */
@@ -120,19 +117,6 @@ function isImperfect(r: AttendanceRow) {
 	const v = verdictFor(r, shiftKey.value)
 	return v === "absent" || (v === "present" && gapsOf(r).length > 0)
 }
-const glance = computed(() => {
-	const d = data.value?.day_summary
-	if (!d || !shiftKey.value) return d
-	const rs = shiftRows.value
-	return {
-		perfect: rs.filter(isPerfect).length,
-		imperfect: rs.filter(isImperfect).length,
-		late: gapDays.value.late,
-		absent: rs.filter((r) => verdictFor(r, shiftKey.value as SessionKey) === "absent").length,
-		half_day: rs.filter((r) => r.status === "Half Day").length,
-		permission: rs.filter((r) => r.permission).length,
-	}
-})
 
 // with a shift chosen, Present / Absent / On Leave mean that shift's verdict
 const VERDICT_BY_STATUS = { Present: "present", Absent: "absent", "On Leave": "off" } as const
@@ -191,7 +175,7 @@ const timelineItems = computed(() => currentShifts.value.map((s) => ({ start: s.
 
 // ---- HR: change this person's shifts right here (same sheets as the Shift planner)
 const plannerEmployee = computed<PlannerEmployee | null>(() =>
-	data.value ? { name: data.value.employee, employee_name: data.value.employee_name, designation: data.value.designation, department: data.value.department, image: data.value.image, shifts: data.value.shifts } : null,
+	data.value ? { name: data.value.employee, employee_name: data.value.employee_name, designation: data.value.designation, department: data.value.department, image: data.value.image, shifts: data.value.shifts, work_days: data.value.work_days } : null,
 )
 const editOpen = ref(false)
 const editShift = ref<PlannerShift | null>(null)
@@ -225,21 +209,19 @@ function photoUrl(checkin: string) {
 		</AppBar>
 
 		<ErrorState v-if="error" :error="error" :retrying="loading" @retry="reload" />
-		<template v-else-if="!data"><div class="flex gap-2.5"><Skeleton v-for="i in 2" :key="i" card :lines="2" class="flex-1" /></div><Skeleton card :lines="7" class="mt-3" /></template>
+		<template v-else-if="!data"><Skeleton card :lines="7" /></template>
 
 		<template v-else>
-			<div class="no-scrollbar -mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0" :class="loading ? 'opacity-60' : ''">
-				<StatCard label="Present Days" :value="data.summary.present" tone="mint" :icon="CalendarCheck" />
-				<StatCard label="Working Hours" :value="`${Math.round(data.summary.total_hours)}h`" tone="blue" :icon="Clock4" />
-				<StatCard label="Absent" :value="data.summary.absent" tone="lavender" :icon="CalendarX" />
-				<StatCard label="On Leave" :value="data.summary.on_leave" tone="peach" :icon="Plane" />
-			</div>
 
 			<!-- allocated shifts -->
-			<section class="card mt-3 p-3.5 lg:mt-4" aria-labelledby="shifts-title">
+			<section class="card p-3.5" aria-labelledby="shifts-title">
 				<div class="mb-2.5 flex items-center justify-between gap-2">
 					<h2 id="shifts-title" class="flex items-center gap-2 font-semibold"><CalendarClock class="h-5 w-5 text-brand-500" /> {{ isSelf ? "My shifts" : "Allocated shifts" }}</h2>
 					<button v-if="session.isHr" type="button" class="inline-flex items-center gap-1 rounded-xl bg-brand-50 px-3 py-2 text-[13px] font-semibold text-brand-700 hover:bg-brand-100" @click="openAllocate"><Plus class="h-4 w-4" /> Add shift</button>
+				</div>
+				<div v-if="data.work_days" class="mb-3">
+					<p class="label">Working days</p>
+					<WorkDays :days="data.work_days" />
 				</div>
 				<template v-if="data.shifts.length">
 					<div v-if="currentShifts.length" class="mb-3 rounded-2xl bg-ink-50 p-3">
@@ -287,21 +269,6 @@ function photoUrl(checkin: string) {
 				</div>
 			</section>
 
-			<!-- late / early exit / in between this month -->
-			<section class="card mt-3 p-3.5 lg:mt-4" aria-labelledby="gaps-title">
-				<div class="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-					<h2 id="gaps-title" class="flex items-center gap-2 font-semibold"><Clock4 class="h-5 w-5 text-brand-500" /> Late, early exit &amp; in between</h2>
-					<span class="text-[12px] text-ink-500">This month<template v-if="shiftKey"> · {{ shiftLabel }} shift</template> · tap to see the days</span>
-				</div>
-				<div class="grid grid-cols-3 gap-2">
-					<button v-for="k in GAP_KINDS" :key="k" type="button" class="min-w-0 rounded-xl border px-2 py-2 text-left xs:px-2.5" :class="status === `gap:${k}` ? GAP_META[k].tileOn : GAP_META[k].tile" :aria-pressed="status === `gap:${k}`" @click="toggleStatus(`gap:${k}`)">
-						<span class="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-700"><span class="h-2.5 w-2.5 rounded-full" :class="GAP_META[k].dot" />{{ GAP_META[k].label }}</span>
-						<span class="tabular mt-1 block text-xl font-semibold" :class="GAP_META[k].num">{{ gapDays[k] }} <span class="text-[12px] font-normal text-ink-600">{{ gapDays[k] === 1 ? "day" : "days" }}</span></span>
-						<span class="text-[12px] text-ink-600">{{ formatHours(gapTotals[k] / 60) }} in all</span>
-					</button>
-				</div>
-			</section>
-
 			<div class="-mx-3 mt-3 flex items-center justify-between bg-ink-100 px-3 py-1.5 lg:mx-0 lg:mt-4 lg:rounded-xl">
 				<Segmented v-model="view" label="View" :options="[{ value: 'calendar', label: 'Calendar' }, { value: 'list', label: 'List' }]" />
 				<IconButton label="Filter by status" :active="showFilter || !!status" @click="showFilter = !showFilter"><ListFilter class="h-5 w-5" /></IconButton>
@@ -326,40 +293,6 @@ function photoUrl(checkin: string) {
 			<div v-if="showFilter" class="no-scrollbar -mx-3 mt-2 flex gap-2 overflow-x-auto px-3 lg:mx-0 lg:px-0">
 				<button v-for="s in ['', 'day:perfect', 'day:imperfect', 'Present', 'Absent', 'Half Day', 'On Leave', 'day:permission', ...GAP_KINDS.map((k) => `gap:${k}`), ...(data.session_summary.sessions.length > 1 && !shiftKey ? ['Partial'] : [])]" :key="s" class="h-9 shrink-0 rounded-full border px-3 text-[13px]" :class="status === s ? 'border-brand-500 bg-brand-500 text-white' : 'border-ink-200 bg-white text-ink-700'" :aria-pressed="status === s" @click="status = s">{{ s === "Partial" ? "Missed a shift" : s === "day:perfect" ? "Perfect" : s === "day:imperfect" ? "Imperfect" : s === "day:permission" ? "Permission" : s.startsWith("gap:") ? GAP_META[s.slice(4) as GapKind].label : s || "All" }}</button>
 			</div>
-
-			<!-- perfect vs imperfect days this month, and why -->
-			<section class="card mt-3 p-3.5 lg:mt-4" aria-labelledby="days-title">
-				<div class="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-					<h2 id="days-title" class="flex items-center gap-2 font-semibold"><BadgeCheck class="h-5 w-5 text-brand-500" /> Month at a glance</h2>
-					<span class="text-[12px] text-ink-500">This month<template v-if="shiftKey"> · {{ shiftLabel }} shift</template> · tap to see the days</span>
-				</div>
-				<div class="grid grid-cols-2 gap-2">
-					<button type="button" class="rounded-2xl border p-3 text-left" :class="status === 'day:perfect' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500' : 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50'" :aria-pressed="status === 'day:perfect'" @click="toggleStatus('day:perfect')">
-						<p class="text-[13px] font-semibold text-ink-700">Perfect days</p>
-						<span class="tabular mt-1 block text-2xl font-semibold text-emerald-700">{{ glance!.perfect }}</span>
-						<span class="text-[12px] text-ink-600">On time, full shift, no breaks away</span>
-					</button>
-					<button type="button" class="rounded-2xl border p-3 text-left" :class="status === 'day:imperfect' ? 'border-red-500 bg-red-50 ring-1 ring-red-500' : 'border-red-200 bg-red-50/50 hover:bg-red-50'" :aria-pressed="status === 'day:imperfect'" @click="toggleStatus('day:imperfect')">
-						<p class="text-[13px] font-semibold text-ink-700">Imperfect days</p>
-						<span class="tabular mt-1 block text-2xl font-semibold text-red-700">{{ glance!.imperfect }}</span>
-						<span class="text-[12px] text-ink-600">Late, absent, half day, left early or away</span>
-					</button>
-				</div>
-				<div class="mt-2 grid grid-cols-3 gap-2 lg:grid-cols-4">
-					<button type="button" class="min-w-0 rounded-xl border px-2.5 py-2 text-left" :class="status === 'gap:late' ? GAP_META.late.tileOn : GAP_META.late.tile" :aria-pressed="status === 'gap:late'" @click="toggleStatus('gap:late')">
-						<span class="tabular block text-xl font-semibold" :class="GAP_META.late.num">{{ glance!.late }}</span><span class="text-[12px] text-ink-600">Late</span>
-					</button>
-					<button type="button" class="min-w-0 rounded-xl border px-2.5 py-2 text-left" :class="status === 'Absent' ? 'border-red-500 bg-red-50 ring-1 ring-red-500' : 'border-red-200 bg-white hover:bg-red-50'" :aria-pressed="status === 'Absent'" @click="toggleStatus('Absent')">
-						<span class="tabular block text-xl font-semibold text-red-700">{{ glance!.absent }}</span><span class="text-[12px] text-ink-600">Absent</span>
-					</button>
-					<button type="button" class="min-w-0 rounded-xl border px-2.5 py-2 text-left" :class="status === 'day:permission' ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-brand-200 bg-white hover:bg-brand-50'" :aria-pressed="status === 'day:permission'" @click="toggleStatus('day:permission')">
-						<span class="tabular block text-xl font-semibold text-brand-700">{{ glance!.permission }}</span><span class="text-[12px] text-ink-600">Permission</span>
-					</button>
-					<button v-if="glance!.half_day" type="button" class="col-span-3 min-w-0 rounded-xl border px-2.5 py-2 text-left lg:col-span-1" :class="status === 'Half Day' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-500' : 'border-amber-200 bg-white hover:bg-amber-50'" :aria-pressed="status === 'Half Day'" @click="toggleStatus('Half Day')">
-						<span class="tabular block text-xl font-semibold text-amber-700">{{ glance!.half_day }}</span><span class="text-[12px] text-ink-600">Half day</span>
-					</button>
-				</div>
-			</section>
 
 			<div :class="view === 'calendar' ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8' : ''">
 			<div v-if="view === 'calendar'" class="lg:sticky lg:top-[120px]">

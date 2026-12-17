@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { watch } from "vue"
+import { ChevronRight } from "lucide-vue-next"
 
-import Spot from "@/components/illustrations/Spot.vue"
+import { TONE_CLASS } from "@/components/ui/QuickLinkTile.vue"
 import { useNav } from "@/composables/useNav"
+import { useScrollLock } from "@/composables/useScrollLock"
+import { NAV_TONES } from "@/layouts/navigation"
 import { useUi } from "@/stores/ui"
 
 const ui = useUi()
 const { actions } = useNav()
-watch(() => ui.fabOpen, (v) => (document.body.style.overflow = v ? "hidden" : ""))
+useScrollLock(() => ui.fabOpen)
 </script>
 
 <template>
@@ -15,9 +17,12 @@ watch(() => ui.fabOpen, (v) => (document.body.style.overflow = v ? "hidden" : ""
 		<Transition name="fade">
 			<div v-if="ui.fabOpen" class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-6" @click.self="ui.fabOpen = false" @keydown.esc="ui.fabOpen = false">
 				<div class="w-full max-w-[340px] overflow-hidden rounded-xl bg-white shadow-lift" role="dialog" aria-modal="true" aria-label="Quick actions">
-					<RouterLink v-for="a in actions" :key="a.to" :to="a.to" class="flex items-center gap-4 border-b border-ink-200 px-4 py-3 last:border-b-0 hover:bg-ink-50" @click="ui.fabOpen = false">
-						<span class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-ink-100 p-1.5"><Spot :name="a.spot" class="h-full w-full" /></span>
-						<span class="text-[15px] text-ink-900">{{ a.label }}</span>
+					<RouterLink v-for="a in actions" :key="a.to" :to="a.to" class="group flex items-center gap-3.5 border-b border-ink-200 px-4 py-3 last:border-b-0 hover:bg-ink-50" @click="ui.fabOpen = false">
+						<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl transition" :class="TONE_CLASS[NAV_TONES[a.to] ?? 'brand']">
+							<component :is="a.icon" class="h-5 w-5" :stroke-width="1.8" />
+						</span>
+						<span class="flex-1 text-[15px] font-medium text-ink-900">{{ a.label }}</span>
+						<ChevronRight class="h-4 w-4 shrink-0 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500" />
 					</RouterLink>
 				</div>
 			</div>

@@ -26,6 +26,11 @@ Sessions: split shifts are one Shift Type whose name lists its sessions, e.g.
 "BBA 5:45 AM - 7:15 AM & 6:15 PM - 9:45 PM"; the gap between sessions is not working time.
 A shift whose name does not list sessions is one session from start to end.
 
+No Class (utils.no_class): a session HR told the teacher not to come for is unpaid but never
+penalised. A day that is No Class in every session is marked Absent (payroll drops it: 1x)
+with no extra cut; a No Class session on a day with other sessions costs 1x its minutes. The
+other sessions that day are judged as usual.
+
 Nothing here applies before BB HR Settings > "Apply Permission Rules From".
 """
 
@@ -38,12 +43,14 @@ from frappe import _
 from frappe.utils import add_days, cint, flt, get_datetime, getdate, today
 
 from bb_academy_hrms.api.shifts import DAY, _assignments, sessions_of, time12, to_minutes
+from bb_academy_hrms.utils.no_class import no_class_sessions
 
 # key -> (salary component, abbreviation)
 COMPONENTS = {
 	"absent": ("Absent Without Permission", "AWOP"),
 	"permitted": ("Permission Time Cut", "PTC"),
 	"unpermitted": ("Late / Early Without Permission", "LEWP"),
+	"no_class": ("No Class (Unpaid)", "NCU"),
 }
 COMPONENT_NAMES = {name for name, _abbr in COMPONENTS.values()}
 LWP_LEAVE_TYPE = "Leave Without Pay"
@@ -122,6 +129,15 @@ def day_segments(shifts):
 		for a, b in segments_of(st):
 			out.append(frappe._dict(start=a, end=b, late_grace=late, early_grace=early, window=window, shift_type=st.name))
 	return sorted(out, key=lambda s: s.start)
+
+
+def active_segments(segs, no_class):
+	"""The sessions still to be worked: `segs` minus those in a No Class session (session keys)."""
+	if not no_class:
+		return segs
+	from bb_academy_hrms.api.team import session_of
+
+	return [s for s in segs if session_of(s.start) not in no_class]
 
 
 def session_label(seg):
@@ -314,7 +330,7 @@ def evaluate(employee_names, from_date, to_date):
 	"""Day-by-day verdicts for each employee over from..to (both inclusive, past days only).
 
 	{employee: [day dict]} where each day has date, status and the minutes / days that cost pay.
-	Status: holiday | no_shift | not_in_service | on_leave | half_day | absent | present.
+	Status: holiday | no_shift | not_in_service | on_leave | half_day | no_class | absent | present.
 	"""
 	from_date, to_date = getdate(from_date), getdate(to_date)
 	start = rules_from()
@@ -333,20 +349,21 @@ def evaluate(employee_names, from_date, to_date):
 	logs = _logs(names, from_date, to_date)
 	attendance = _attendance(names, from_date, to_date)
 	permits = approved_permissions(names, from_date, to_date)
+	no_class = no_class_sessions(names, from_date, to_date)
 
 	out = {}
 	for emp in employees:
 		days = []
 		d = from_date
 		while d <= to_date:
-			days.append(_evaluate_day(emp, d, shifts_on, holidays.get(emp.name, {}), logs[emp.name], attendance, permits))
+			days.append(_evaluate_day(emp, d, shifts_on, holidays.get(emp.name, {}), logs[emp.name], attendance, permits, no_class))
 			d += timedelta(days=1)
 		out[emp.name] = days
 	return out
 
 
-def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits):
-	day = frappe._dict(date=str(d), status="present", absent_penalty=0, permitted=0, unpermitted=0, scheduled=0, gaps=[], note="")
+def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits, no_class=None):
+	day = frappe._dict(date=str(d), status="present", absent_penalty=0, permitted=0, unpermitted=0, no_class=0, scheduled=0, gaps=[], note="")
 	if not _in_service(emp, d):
 		day.status = "not_in_service"
 		return day
@@ -369,9 +386,17 @@ def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits):
 			day.absent_penalty, day.note = 1, _("Leave approved but not informed beforehand")
 		return day
 
+	called_off = (no_class or {}).get((emp.name, d), ())
+	active = active_segments(segs, called_off)
+	if not active:
+		# every session called off: unpaid through the Absent mark (or HR's own mark), no penalty
+		day.status, day.note = "no_class", _("No class (unpaid, no penalty)")
+		return day
+	off_minutes = day.scheduled - sum(s.end - s.start for s in active)
+
 	day_start = get_datetime(f"{d} 00:00:00")
 	todays = _day_logs(logs, day_start, segs)
-	result = analyze_day(segs, worked_spans(todays, day_start, segs), permit["times"])
+	result = analyze_day(active, worked_spans(todays, day_start, active), permit["times"])
 
 	if (att and att.status == "Absent") or (not att and result.absent):
 		day.status = "absent"
@@ -383,6 +408,9 @@ def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits):
 			day.note = _("Approved leave")
 		return day
 
+	# came in for the sessions that ran: the called-off ones cost 1x their minutes
+	day.no_class = off_minutes
+
 	if att and att.status == "Present" and not todays:
 		day.note = _("Marked present by HR")  # HR's call; no punches to measure against
 		return day
@@ -393,17 +421,28 @@ def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits):
 
 def summarize(days, daily_rate=None):
 	"""Totals over evaluate() days; with daily_rate, the money too (rounded to 2 places)."""
-	t = frappe._dict(absent_days=0, permitted_minutes=0, unpermitted_minutes=0, absent_amount=0.0, permitted_amount=0.0, unpermitted_amount=0.0)
+	t = frappe._dict(
+		absent_days=0,
+		permitted_minutes=0,
+		unpermitted_minutes=0,
+		no_class_minutes=0,
+		absent_amount=0.0,
+		permitted_amount=0.0,
+		unpermitted_amount=0.0,
+		no_class_amount=0.0,
+	)
 	for d in days:
 		t.absent_days += d.absent_penalty
 		t.permitted_minutes += d.permitted
 		t.unpermitted_minutes += d.unpermitted
+		t.no_class_minutes += d.get("no_class", 0)
 		if daily_rate and d.scheduled:
 			per_minute = daily_rate / d.scheduled
 			t.absent_amount += d.absent_penalty * daily_rate
 			t.permitted_amount += d.permitted * per_minute
 			t.unpermitted_amount += 2 * d.unpermitted * per_minute
-	for k in ("absent_amount", "permitted_amount", "unpermitted_amount"):
+			t.no_class_amount += d.get("no_class", 0) * per_minute
+	for k in ("absent_amount", "permitted_amount", "unpermitted_amount", "no_class_amount"):
 		t[k] = round(t[k], 2)
 	return t
 
@@ -434,7 +473,8 @@ def mark_absences(employee_names=None, from_date=None, to_date=None):
 	for employee, days in verdicts.items():
 		for day in days:
 			d = getdate(day.date)
-			if day.status != "absent" or (employee, d) in attendance or permits.get((employee, d), {}).get("leave") is not None:
+			# a day called off in every session is marked Absent too: that is what makes it unpaid
+			if day.status not in ("absent", "no_class") or (employee, d) in attendance or permits.get((employee, d), {}).get("leave") is not None:
 				continue
 			if frappe.db.exists("Attendance", {"employee": employee, "attendance_date": d, "docstatus": ["!=", 2]}):
 				continue
@@ -519,16 +559,21 @@ def apply_to_salary_slip(doc, method=None):
 			{
 				"daily_rate": round(daily, 2),
 				"days": [
-					{k: d[k] for k in ("date", "status", "absent_penalty", "permitted", "unpermitted", "scheduled", "note")}
+					{k: d[k] for k in ("date", "status", "absent_penalty", "permitted", "unpermitted", "no_class", "scheduled", "note")}
 					| {"gaps": [dict(g) for g in d.gaps]}
 					for d in days
-					if d.absent_penalty or d.permitted or d.unpermitted
+					if d.absent_penalty or d.permitted or d.unpermitted or d.no_class
 				],
 			}
 		)
 		# never cut below zero: our rows come last and are capped by what is left
 		room = max(flt(doc.gross_pay) - sum(flt(d.amount) for d in doc.deductions), 0)
-		for key, amount in (("absent", t.absent_amount), ("permitted", t.permitted_amount), ("unpermitted", t.unpermitted_amount)):
+		for key, amount in (
+			("absent", t.absent_amount),
+			("permitted", t.permitted_amount),
+			("unpermitted", t.unpermitted_amount),
+			("no_class", t.no_class_amount),
+		):
 			amount = min(amount, room)
 			if amount <= 0:
 				continue
@@ -557,7 +602,7 @@ def _add_deduction(doc, component, amount):
 
 # --------------------------------------------------------------- setup
 def ensure_components():
-	"""The three deduction components, posting to the same account as Basic for each company."""
+	"""The BB HR deduction components (see COMPONENTS), posting to the same account as Basic for each company."""
 	accounts = (
 		frappe.get_all("Salary Component Account", filters={"parent": "Basic"}, fields=["company", "account"], ignore_permissions=True)
 		if frappe.db.exists("Salary Component", "Basic")

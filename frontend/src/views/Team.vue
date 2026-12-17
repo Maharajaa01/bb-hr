@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, CalendarCheck, CalendarX, ChevronRight, CircleCheck, CircleX, Clock4, Hourglass, Plane, Search, Split, UserCheck, Users } from "lucide-vue-next"
+import { AlertTriangle, CalendarCheck, CalendarOff, CalendarX, ChevronRight, CircleCheck, CircleX, Clock4, Hourglass, Plane, Search, Split, UserCheck, Users } from "lucide-vue-next"
 import { computed, ref, watch } from "vue"
 
 import { call } from "@/api/client"
@@ -15,7 +15,7 @@ import StatTile from "@/components/ui/StatTile.vue"
 import StatusBadge from "@/components/ui/StatusBadge.vue"
 import { useResource } from "@/composables/useResource"
 import { formatDate, formatTime, isoDate, titleCase } from "@/lib/format"
-import { SESSION_HINT, SESSION_LABEL, SESSION_STATUS, isPartial as isPartialDay } from "@/lib/sessions"
+import { SESSION_HINT, SESSION_LABEL, SESSION_STATUS, SESSION_VERDICT_ORDER, isPartial as isPartialDay } from "@/lib/sessions"
 import { useSession } from "@/stores/session"
 
 const session = useSession()
@@ -44,12 +44,12 @@ function shownSessions(r: TeamRow): TeamSession[] {
 /** a session's verdict when the employee has several shifts in it: present wins, then upcoming */
 function sessionStatus(r: TeamRow): TeamSession["status"] | null {
 	const st = new Set(shownSessions(r).map((s) => s.status))
-	return (["present", "upcoming", "absent", "off"] as const).find((k) => st.has(k)) ?? null
+	return SESSION_VERDICT_ORDER.find((k) => st.has(k)) ?? null
 }
 
 const inSession = computed(() => (data.value?.rows ?? []).filter((r) => !daySession.value || shownSessions(r).length))
 const sessionCounts = computed(() => {
-	const c = { present: 0, absent: 0, upcoming: 0, off: 0, partial: 0 }
+	const c = { present: 0, absent: 0, upcoming: 0, off: 0, no_class: 0, partial: 0 }
 	for (const r of inSession.value) {
 		const st = sessionStatus(r)
 		if (st) c[st] += 1
@@ -98,6 +98,7 @@ function toggle(f: string) {
 				<StatTile clickable :active="filter === 's:absent'" :label="`Absent (${SESSION_LABEL[daySession].toLowerCase()})`" :value="sessionCounts.absent" :icon="CircleX" tone="danger" @click="toggle('s:absent')" />
 				<StatTile v-if="date === todayIso" clickable :active="filter === 's:upcoming'" label="Yet to start" :value="sessionCounts.upcoming" :icon="Hourglass" tone="neutral" @click="toggle('s:upcoming')" />
 				<StatTile clickable :active="filter === 's:off'" label="Leave / holiday" :value="sessionCounts.off" :icon="Plane" tone="info" @click="toggle('s:off')" />
+				<StatTile v-if="sessionCounts.no_class" clickable :active="filter === 's:no_class'" label="No class" hint="HR told them there is no class" :value="sessionCounts.no_class" :icon="CalendarOff" tone="neutral" @click="toggle('s:no_class')" />
 				<StatTile clickable :active="filter === 'Partial'" label="Partial day" hint="Present in one session, absent in another" :value="sessionCounts.partial" :icon="Split" tone="warning" @click="toggle('Partial')" />
 			</div>
 			<div v-else class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" :class="loading ? 'opacity-60' : ''">

@@ -17,6 +17,9 @@ export function useCamera(video: Ref<HTMLVideoElement | null>) {
 	const starting = ref(false)
 	const error = ref<{ kind: CameraErrorKind; message: string } | null>(null)
 	let stream: MediaStream | null = null
+	// bumped by stop(): a camera that finishes starting after stop() (screen left
+	// mid-start) is switched straight off instead of staying on in the background
+	let generation = 0
 
 	async function start(): Promise<boolean> {
 		error.value = null
@@ -28,12 +31,19 @@ export function useCamera(video: Ref<HTMLVideoElement | null>) {
 			error.value = { kind: "unsupported", message: MESSAGES.unsupported }
 			return false
 		}
+		stop()
+		const mine = ++generation
 		starting.value = true
 		try {
-			stream = await navigator.mediaDevices.getUserMedia({
+			const s = await navigator.mediaDevices.getUserMedia({
 				video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 720 } },
 				audio: false,
 			})
+			if (mine !== generation) {
+				s.getTracks().forEach((t) => t.stop())
+				return false
+			}
+			stream = s
 			if (video.value) {
 				video.value.srcObject = stream
 				await video.value.play().catch(() => undefined)
@@ -50,11 +60,13 @@ export function useCamera(video: Ref<HTMLVideoElement | null>) {
 			error.value = { kind, message: MESSAGES[kind] }
 			return false
 		} finally {
-			starting.value = false
+			if (mine === generation) starting.value = false
 		}
 	}
 
 	function stop() {
+		generation++
+		starting.value = false
 		stream?.getTracks().forEach((t) => t.stop())
 		stream = null
 		if (video.value) video.value.srcObject = null

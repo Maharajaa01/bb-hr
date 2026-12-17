@@ -138,3 +138,19 @@ export function segments(start: string, end: string): { left: number; width: num
 		{ left: 0, width: pct(e - DAY) },
 	]
 }
+
+/** Monday = 0 … Sunday = 6, as Python's date.weekday() */
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+/** "Every day", "Sunday only", "Monday – Saturday", "Monday & Tuesday", "Mon, Wed & Fri" (short) */
+export function workDaysLabel(days: number[], short = false): string {
+	const d = [...new Set(days)].filter((x) => x >= 0 && x < 7).sort((a, b) => a - b)
+	const name = (i: number) => (short ? WEEKDAYS[i].slice(0, 3) : WEEKDAYS[i])
+	if (d.length === 7) return "Every day"
+	if (!d.length) return "No working days"
+	if (d.length === 1) return `${name(d[0])} only`
+	const run = d.every((x, i) => !i || x === d[i - 1] + 1)
+	if (run && d.length >= 3) return `${name(d[0])} – ${name(d[d.length - 1])}`
+	const names = d.map(name)
+	return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`
+}

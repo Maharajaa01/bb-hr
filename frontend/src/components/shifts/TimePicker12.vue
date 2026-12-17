@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronDown } from "lucide-vue-next"
 import { computed } from "vue"
 
 import { fromParts, toParts, type Meridiem } from "@/lib/shifts"
@@ -30,14 +31,20 @@ const id = `tp-${Math.random().toString(36).slice(2, 8)}`
 		<p class="mb-2 text-[13px] font-medium text-ink-500" aria-hidden="true">{{ props.label }}</p>
 		<div class="flex min-w-0 items-center gap-1.5">
 			<label :for="`${id}-h`" class="sr-only">{{ props.label }} hour</label>
-			<select :id="`${id}-h`" class="field tabular h-12 w-[4.5rem] min-w-0 shrink px-2 text-center text-lg font-semibold" :value="parts.hour" @change="set({ hour: +($event.target as HTMLSelectElement).value })">
-				<option v-for="h in HOURS" :key="h" :value="h">{{ h }}</option>
-			</select>
+			<div class="relative w-[4.25rem] shrink-0 xs:w-[4.75rem]">
+				<select :id="`${id}-h`" class="field tabular h-12 w-full appearance-none !pl-3 !pr-7 text-lg font-semibold" :value="parts.hour" @change="set({ hour: +($event.target as HTMLSelectElement).value })">
+					<option v-for="h in HOURS" :key="h" :value="h">{{ h }}</option>
+				</select>
+				<ChevronDown class="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
+			</div>
 			<span class="text-lg font-semibold text-ink-400" aria-hidden="true">:</span>
 			<label :for="`${id}-m`" class="sr-only">{{ props.label }} minutes</label>
-			<select :id="`${id}-m`" class="field tabular h-12 w-[4.5rem] min-w-0 shrink px-2 text-center text-lg font-semibold" :value="parts.minute" @change="set({ minute: +($event.target as HTMLSelectElement).value })">
-				<option v-for="m in minutes" :key="m" :value="m">{{ String(m).padStart(2, "0") }}</option>
-			</select>
+			<div class="relative w-[4.25rem] shrink-0 xs:w-[4.75rem]">
+				<select :id="`${id}-m`" class="field tabular h-12 w-full appearance-none !pl-3 !pr-7 text-lg font-semibold" :value="parts.minute" @change="set({ minute: +($event.target as HTMLSelectElement).value })">
+					<option v-for="m in minutes" :key="m" :value="m">{{ String(m).padStart(2, "0") }}</option>
+				</select>
+				<ChevronDown class="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
+			</div>
 			<div class="ml-auto inline-flex shrink-0 rounded-xl bg-ink-100 p-1" role="radiogroup" :aria-label="`${props.label} AM or PM`">
 				<button
 					v-for="x in ['AM', 'PM'] as const"

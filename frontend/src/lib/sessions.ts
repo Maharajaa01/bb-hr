@@ -14,6 +14,15 @@ export const SESSION_STATUS: Record<TeamSession["status"], { label: string; chip
 	absent: { label: "Absent", chip: "bg-red-50 text-red-700 border-red-200" },
 	upcoming: { label: "Yet to start", chip: "bg-ink-50 text-ink-600 border-ink-200" },
 	off: { label: "Off", chip: "bg-sky-50 text-sky-800 border-sky-200" },
+	no_class: { label: "No class", chip: "bg-violet-50 text-violet-800 border-violet-200" },
+}
+
+/** when someone has several shifts in one session, the first of these any of them has wins (api/team.py SESSION_VERDICT_ORDER) */
+export const SESSION_VERDICT_ORDER = ["present", "upcoming", "absent", "no_class", "off"] as const
+
+/** every session that day was called off by HR */
+export function isCalledOff(sessions: TeamSession[]): boolean {
+	return sessions.length > 0 && sessions.every((s) => s.status === "no_class")
 }
 
 /** present in one session and absent in another, e.g. came for the morning, missed the evening */

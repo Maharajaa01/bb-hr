@@ -11,6 +11,7 @@ import { periodOf, span, time12 } from "@/lib/shifts"
 
 import DayTimeline from "./DayTimeline.vue"
 import ShiftList from "./ShiftList.vue"
+import WorkDays from "./WorkDays.vue"
 
 /** Everything one employee is allocated: today's shifts on a day bar, then each shift as a card. */
 const props = defineProps<{ employee: PlannerEmployee | null; today: string }>()
@@ -52,6 +53,11 @@ const first = computed(() => titleCase(props.employee?.employee_name ?? ""))
 					<p class="text-[11px] text-ink-500">a day</p>
 				</div>
 			</div>
+
+			<section v-if="employee.work_days">
+				<p class="label">Working days</p>
+				<WorkDays :days="employee.work_days" />
+			</section>
 
 			<template v-if="employee.shifts.length">
 				<section v-if="current.length">

@@ -79,6 +79,8 @@ async function cancel(r: PermissionRequest) {
 				<li v-for="d in summary.data.value.days" :key="d.date" class="px-3.5 py-2.5 text-[14px]">
 					<p class="font-medium">{{ formatDate(d.date, { weekday: true }) }}</p>
 					<p v-if="d.status === 'absent' || d.absent_penalty" class="text-[13px]" :class="d.absent_penalty ? 'text-danger' : 'text-ink-500'">{{ d.note }}</p>
+					<p v-else-if="d.status === 'no_class'" class="text-[13px] text-violet-800">No class all day (told by HR): unpaid, no penalty</p>
+					<p v-if="d.no_class" class="text-[13px] text-violet-800">No class (told by HR): {{ minutesLabel(d.no_class) }} unpaid, no penalty</p>
 					<p v-for="(g, i) in d.gaps" :key="i" class="text-[13px] text-ink-600">
 						{{ g.label }} {{ time12(g.start) }} – {{ time12(g.end) }}:
 						<span v-if="g.permitted">{{ minutesLabel(g.permitted) }} with permission</span><span v-if="g.permitted && g.unpermitted">, </span>

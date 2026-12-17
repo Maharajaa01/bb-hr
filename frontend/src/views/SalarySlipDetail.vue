@@ -57,12 +57,13 @@ const pdf = computed(() => fileUrl("salary.download_salary_slip", { name: slipNa
 			<section v-if="data.permission_deductions && data.permission_deductions.days.length" class="card p-3.5">
 				<h2 class="font-medium">Why pay was cut</h2>
 				<p class="mt-0.5 text-[13px] text-ink-500">
-					Day's pay {{ formatMoney(data.permission_deductions.daily_rate, data.currency) }}. Approved and informed: 1x. No permission: 2x.
+					Day's pay {{ formatMoney(data.permission_deductions.daily_rate, data.currency) }}. Approved and informed: 1x. No permission: 2x. No class: 1x, no penalty.
 				</p>
 				<ul class="mt-2 divide-y divide-ink-100 text-[14px]">
 					<li v-for="d in data.permission_deductions.days" :key="d.date" class="py-2">
 						<p class="font-medium">{{ formatDate(d.date, { weekday: true }) }}</p>
 						<p v-if="d.absent_penalty" class="text-[13px] text-danger">{{ d.note }} · 1 extra day's pay</p>
+						<p v-if="d.no_class" class="text-[13px] text-violet-800">No class (told by HR): {{ minutesLabel(d.no_class) }} unpaid (1x), no penalty</p>
 						<p v-for="(g, i) in d.gaps" :key="i" class="text-[13px] text-ink-600">
 							{{ g.label }} {{ time12(g.start) }} – {{ time12(g.end) }}:
 							<span v-if="g.permitted">{{ minutesLabel(g.permitted) }} with permission (1x)</span><span v-if="g.permitted && g.unpermitted">, </span>

@@ -56,16 +56,16 @@ watch(page, () => reload())
 		<template v-else>
 			<div class="divide-y divide-ink-200 border-y border-ink-200 lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:border-0 xl:grid-cols-3" :class="loading ? 'opacity-60' : ''">
 				<div v-for="e in data.rows" :key="e.name" class="flex items-center gap-3 py-3 lg:card lg:px-3.5 lg:transition lg:hover:border-brand-300">
-					<Avatar :name="e.employee_name" :image="e.image" />
+					<RouterLink :to="`/directory/${e.name}`" tabindex="-1" aria-hidden="true"><Avatar :name="e.employee_name" :image="e.image" /></RouterLink>
 					<div class="min-w-0 flex-1">
-						<component :is="attendanceLink(e) ? RouterLink : 'div'" v-bind="attendanceLink(e) ? { to: attendanceLink(e) } : {}" class="block">
+						<RouterLink :to="`/directory/${e.name}`" class="block">
 							<p class="truncate font-medium">{{ titleCase(e.employee_name) }}</p>
 							<p class="truncate text-[13px] text-ink-500">{{ titleCase(e.designation) || "—" }} · {{ e.name }}</p>
 							<p v-if="e.department" class="truncate text-[12px] text-ink-400">{{ e.department }}</p>
-						</component>
-						<p v-if="data.is_hr" class="mt-0.5 flex items-center gap-2 text-[12px]">
-							<span v-if="!e.has_login" class="text-warning-deep">No login</span>
-							<RouterLink :to="`/hr/salary/${e.name}`" class="inline-flex items-center gap-0.5 text-brand-500"><IndianRupee class="h-3 w-3" />Salary slips</RouterLink>
+						</RouterLink>
+						<p v-if="data.is_hr || data.can_view_salaries" class="mt-0.5 flex items-center gap-2 text-[12px]">
+							<span v-if="data.is_hr && !e.has_login" class="text-warning-deep">No login</span>
+							<RouterLink v-if="data.can_view_salaries" :to="`/hr/salary/${e.name}`" class="inline-flex items-center gap-0.5 text-brand-500"><IndianRupee class="h-3 w-3" />Salary slips</RouterLink>
 						</p>
 					</div>
 					<div class="flex shrink-0 gap-1.5">

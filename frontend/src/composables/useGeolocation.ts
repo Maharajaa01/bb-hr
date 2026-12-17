@@ -27,6 +27,9 @@ export function useGeolocation(opts: { maxWaitMs?: number; goodEnough?: number }
 	const locating = ref(false)
 	let watchId: number | null = null
 	let timer: ReturnType<typeof setTimeout> | null = null
+	// resolves the promise of the search in progress; stop() always settles it, so a
+	// retry or leaving the screen can never leave a caller (and its spinner) waiting forever
+	let settle: ((result: GeoFix | null) => void) | null = null
 
 	function stop() {
 		if (watchId !== null) navigator.geolocation.clearWatch(watchId)
@@ -34,6 +37,9 @@ export function useGeolocation(opts: { maxWaitMs?: number; goodEnough?: number }
 		watchId = null
 		timer = null
 		locating.value = false
+		const done = settle
+		settle = null
+		done?.(fix.value)
 	}
 
 	function fail(kind: GeoErrorKind) {
@@ -58,11 +64,10 @@ export function useGeolocation(opts: { maxWaitMs?: number; goodEnough?: number }
 		const goodEnough = opts.goodEnough ?? 25
 
 		return new Promise((resolve) => {
+			settle = resolve
 			const finish = () => {
-				const result = fix.value
-				if (!result && !error.value) error.value = { kind: "timeout", message: MESSAGES.timeout }
+				if (!fix.value && !error.value) error.value = { kind: "timeout", message: MESSAGES.timeout }
 				stop()
-				resolve(result)
 			}
 			timer = setTimeout(finish, maxWait)
 			watchId = navigator.geolocation.watchPosition(
@@ -81,7 +86,6 @@ export function useGeolocation(opts: { maxWaitMs?: number; goodEnough?: number }
 					if (fix.value) return finish()
 					const kind: GeoErrorKind = err.code === 1 ? "denied" : err.code === 2 ? "unavailable" : "timeout"
 					fail(kind)
-					resolve(null)
 				},
 				{ enableHighAccuracy: true, maximumAge: 0, timeout: maxWait },
 			)

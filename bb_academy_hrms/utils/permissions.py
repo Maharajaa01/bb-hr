@@ -8,8 +8,13 @@ Scopes
   * Approver          - employee whose designation is in APPROVER_DESIGNATIONS
                         (MD, Senior Manager, Manager): every employee's
                         attendance and leave / permission approvals. Never salary.
-  * HR administrator  - HR Manager, HR User or System Manager: every employee,
-                        including salary slips.
+  * HR administrator  - HR Manager, HR User or System Manager: every employee's
+                        attendance. Not other people's salary slips.
+
+Salary slips in this app: every employee sees their own. Only the Managing
+Director (SALARY_DESIGNATIONS), and the Administrator account, see anyone else's.
+The Desk keeps its standard role permissions, so HR Manager / HR User still
+create and submit slips (payroll) there.
 
 Employee `reports_to` grants nothing: BB Academy does not maintain it, and only
 HR and the approver designations decide requests.
@@ -27,6 +32,8 @@ PRIVATE_DESIGNATIONS = ("Managing Director",)
 SEES_PRIVATE_ROLES = ("System Manager",)
 # Besides HR, only these designations approve requests and see the team views.
 APPROVER_DESIGNATIONS = ("Managing Director", "Senior Manager", "Manager")
+# The only designations that may see other employees' salary slips.
+SALARY_DESIGNATIONS = ("Managing Director",)
 
 
 def is_hr(user=None):
@@ -155,22 +162,34 @@ def visible_employees(user=None):
 def assert_can_view(employee, user=None, salary=False):
 	"""Throw PermissionError unless `user` may see `employee`'s records.
 
-	Salary data is stricter: only the employee themself or HR.
+	Salary data is stricter: only the employee themself or the Managing Director.
 	"""
 	if not employee or not frappe.db.exists("Employee", employee):
 		frappe.throw(_("Employee not found."), frappe.DoesNotExistError)
 	s = scope(user)
 	own = s.employee and s.employee.name == employee
-	if not salary and employee in s.hidden:
-		frappe.throw(_("You are not allowed to view this employee's records."), frappe.PermissionError)
-	if s.is_hr:
-		return s
 	if salary:
-		if own:
+		# never widened by HR roles or approver designations
+		if own or can_view_all_salaries(user):
 			return s
-	elif own or employee in s.subordinates:
+		frappe.throw(_("You are not allowed to view this employee's salary."), frappe.PermissionError)
+	if employee in s.hidden:
+		frappe.throw(_("You are not allowed to view this employee's records."), frappe.PermissionError)
+	if s.is_hr or own or employee in s.subordinates:
 		return s
 	frappe.throw(_("You are not allowed to view this employee's records."), frappe.PermissionError)
+
+
+def can_view_all_salaries(user=None):
+	"""Managing Director (active) or the Administrator account. Not HR roles."""
+	user = user or frappe.session.user
+	if user == "Administrator":
+		return True
+	emp = get_employee_for_user(user)
+	designation = ((emp and emp.designation) or "").strip().lower()
+	return bool(
+		emp and emp.status == "Active" and designation in {d.lower() for d in SALARY_DESIGNATIONS}
+	)
 
 
 def require_hr(user=None):

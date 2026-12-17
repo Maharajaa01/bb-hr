@@ -17,6 +17,7 @@ import {
 } from "lucide-vue-next"
 
 import type { SpotName } from "@/components/illustrations/Spot.vue"
+import type { QuickLinkTone } from "@/components/ui/QuickLinkTile.vue"
 
 export interface NavItem {
 	to: string
@@ -43,3 +44,18 @@ export const NAV: NavItem[] = [
 	{ to: "/hr/shifts", label: "Shift Planner", icon: CalendarClock, spot: "attendance", access: "hr" },
 	{ to: "/profile", label: "My Profile", icon: UserCircle, spot: "profile" },
 ]
+
+/** Icon-tile colour per destination: shared by the home Quick Links and the "+" action sheet. */
+export const NAV_TONES: Record<string, QuickLinkTone> = {
+	"/check-in": "brand",
+	"/attendance": "success",
+	"/salary": "brand",
+	"/permissions": "warning",
+	"/holidays": "lavender",
+	"/hierarchy": "lavender",
+	"/directory": "brand",
+	"/team": "success",
+	"/approvals": "warning",
+	"/hr": "lavender",
+	"/hr/shifts": "brand",
+}
