@@ -1,0 +1,24 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["level", "course", "status", "year_of_passing"],
+ "fields": [
+  {"fieldname": "level", "fieldtype": "Select", "label": "Level", "options": "\nUG\nPG\nB.Ed / M.Ed / M.Phil", "reqd": 1, "in_list_view": 1, "columns": 2},
+  {"fieldname": "course", "fieldtype": "Data", "label": "Course / Degree", "reqd": 1, "in_list_view": 1, "columns": 3},
+  {"fieldname": "status", "fieldtype": "Select", "label": "Status", "options": "\n1st Year\n2nd Year\n3rd Year\n4th Year\nCompleted", "in_list_view": 1, "columns": 2},
+  {"fieldname": "year_of_passing", "fieldtype": "Data", "label": "Year of Passing", "description": "Expected year, if still studying.", "in_list_view": 1, "columns": 2}
+ ],
+ "istable": 1,
+ "modified": "2026-12-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB_Academy_HRMS",
+ "name": "BB HR Job Enquiry Degree",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

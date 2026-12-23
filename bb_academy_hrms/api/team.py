@@ -17,6 +17,7 @@ from bb_academy_hrms.api.history import parse_range
 from bb_academy_hrms.api.shifts import _assignments, hhmm, sessions_of, to_minutes
 from bb_academy_hrms.utils import permissions as perm
 from bb_academy_hrms.utils.no_class import no_class_sessions
+from bb_academy_hrms.utils.session_holiday import session_holidays
 
 EMP_FIELDS = [
 	"name",
@@ -54,7 +55,7 @@ def _scoped_employees(s, extra_filters=None, fields=None):
 
 def _holiday_dates(employees, from_date, to_date):
 	"""{employee: {date: description}} honouring each employee's own holiday list."""
-	from bb_academy_hrms.api.holidays import holiday_list_for
+	from bb_academy_hrms.api.holidays import holiday_list_for, linked_lists
 
 	by_list = defaultdict(list)
 	for e in employees:
@@ -65,7 +66,7 @@ def _holiday_dates(employees, from_date, to_date):
 		if hl:
 			for h in frappe.get_all(
 				"Holiday",
-				filters={"parent": hl, "holiday_date": ["between", [from_date, to_date]]},
+				filters={"parent": ["in", linked_lists(hl)], "holiday_date": ["between", [from_date, to_date]]},
 				fields=["holiday_date", "description"],
 				ignore_permissions=True,
 			):
@@ -161,11 +162,12 @@ def _worked_spans(logs, until):
 	return spans
 
 
-def _sessions(shifts, logs, date, off, now, no_class=frozenset()):
+def _sessions(shifts, logs, date, off, now, no_class=frozenset(), half_off=frozenset()):
 	"""Per-shift attendance for one employee and day, earliest shift first.
 
 	present: checked in (IN->OUT span) at some point between the check-in window opening and the shift end,
-	upcoming: today and the shift has not started yet, off: leave or holiday,
+	upcoming: today and the shift has not started yet, off: leave, holiday or a session holiday
+	(`half_off`: session keys, e.g. the morning of Thaipoosam for full-time staff),
 	no_class: HR told them there is no class in that session (`no_class`: session keys), else absent.
 	"""
 	day = get_datetime(f"{getdate(date)} 00:00:00")
@@ -180,7 +182,7 @@ def _sessions(shifts, logs, date, off, now, no_class=frozenset()):
 	for (start, end), st in parts:
 		begin = day + timedelta(minutes=start - cint(st.early if st.early is not None else 60))
 		shift_start, shift_end = day + timedelta(minutes=start), day + timedelta(minutes=end)
-		if off:
+		if off or session_of(start) in half_off:
 			status = "off"
 		elif session_of(start) in no_class:
 			status = "no_class"
@@ -235,6 +237,7 @@ def _day_rows(employees, date):
 	is_today = getdate(date) == getdate(today())
 	shifts = _shifts_on(employees, date)
 	no_class = no_class_sessions(names, date, date)
+	half_off = session_holidays(names, date, date)
 	now = now_datetime()
 
 	rows = []
@@ -259,7 +262,7 @@ def _day_rows(employees, date):
 				"employee_name": e.employee_name,
 				"designation": e.designation,
 				"department": e.department,
-				"image": e.image,
+				"image": photo_url(e.name, e.image),
 				"status": status,
 				"holiday": holiday,
 				"first_in": str(first_in) if first_in else None,
@@ -270,7 +273,7 @@ def _day_rows(employees, date):
 				"late_minutes": late,
 				"working_hours": a.working_hours if a else None,
 				"leave_type": a.leave_type if a else None,
-				"sessions": _sessions(shifts.get(e.name, []), ls, date, off, now, no_class.get((e.name, getdate(date)), frozenset())),
+				"sessions": _sessions(shifts.get(e.name, []), ls, date, off, now, no_class.get((e.name, getdate(date)), frozenset()), half_off.get((e.name, getdate(date)), frozenset())),
 			}
 		)
 	return rows

@@ -32,6 +32,12 @@ const dayLoading = ref(false)
 const dayError = ref("")
 
 const isTime = computed(() => kind.value !== "Leave")
+/** Leave on a single day can be for one session of a split shift; -1 is the whole day. */
+const leaveSessionIdx = ref(-1)
+const singleDayLeave = computed(() => kind.value === "Leave" && !!fromDate.value && toDate.value === fromDate.value)
+const needsDay = computed(() => isTime.value || singleDayLeave.value)
+const leaveSessions = computed(() => (singleDayLeave.value && !day.value?.holiday ? day.value?.sessions ?? [] : []))
+const leaveSession = computed<ShiftSession | null>(() => (leaveSessions.value.length > 1 ? leaveSessions.value[leaveSessionIdx.value] ?? null : null))
 const session = computed<ShiftSession | null>(() => day.value?.sessions[sessionIdx.value] ?? null)
 
 function hhmm(m: number): string {
@@ -54,7 +60,11 @@ function resetTimes() {
 }
 
 async function loadDay() {
-	if (!isTime.value || !fromDate.value) return
+	leaveSessionIdx.value = -1
+	if (!needsDay.value || !fromDate.value) {
+		day.value = null
+		return
+	}
 	dayLoading.value = true
 	dayError.value = ""
 	try {
@@ -69,7 +79,7 @@ async function loadDay() {
 	}
 }
 
-watch([kind, fromDate], () => {
+watch([kind, fromDate, toDate], () => {
 	if (toDate.value < fromDate.value) toDate.value = fromDate.value
 	void loadDay()
 })
@@ -117,6 +127,8 @@ async function submit() {
 	try {
 		const args: Record<string, unknown> = { permission_type: kind.value, from_date: fromDate.value, reason: reason.value.trim() }
 		if (kind.value === "Leave") args.to_date = toDate.value
+		if (kind.value === "Leave" && leaveSession.value) args.session = leaveSession.value.label
+		if (isTime.value && session.value) args.session = session.value.label
 		if (kind.value === "Late Arrival") args.to_time = toTime.value
 		if (kind.value === "Early Exit") args.from_time = fromTime.value
 		if (kind.value === "In Between") Object.assign(args, { from_time: fromTime.value, to_time: toTime.value })
@@ -148,6 +160,42 @@ const hint = computed(() => PERMISSION_TYPES.find((t) => t.value === kind.value)
 				<label v-if="kind === 'Leave'"><span class="label">To</span><input v-model="toDate" type="date" class="field" :min="fromDate" required /></label>
 			</div>
 
+			<template v-if="kind === 'Leave'">
+				<div v-if="singleDayLeave && dayLoading" class="flex items-center gap-2 text-sm text-ink-500"><Spinner class="h-4 w-4" /> Loading your shift…</div>
+				<div v-else-if="leaveSessions.length > 1">
+					<span class="label">Which shift?</span>
+					<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Which shift">
+						<button
+							type="button"
+							role="radio"
+							:aria-checked="leaveSessionIdx === -1"
+							class="rounded-xl border px-3 py-2 text-sm font-medium"
+							:class="leaveSessionIdx === -1 ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-700'"
+							@click="leaveSessionIdx = -1"
+						>
+							Whole day
+						</button>
+						<button
+							v-for="(s, i) in leaveSessions"
+							:key="s.label"
+							type="button"
+							role="radio"
+							:aria-checked="leaveSessionIdx === i"
+							class="rounded-xl border px-3 py-2 text-sm font-medium"
+							:class="leaveSessionIdx === i ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-700'"
+							@click="leaveSessionIdx = i"
+						>
+							{{ time12(s.start) }} – {{ time12(s.end) }}
+						</button>
+					</div>
+					<p class="mt-1.5 text-[13px] text-ink-500">
+						<template v-if="leaveSession">Only this shift is taken off · <strong>{{ minutesLabel(leaveSession.minutes) }}</strong>. Come in for your other shifts that day.</template>
+						<template v-else>All your shifts that day are taken off.</template>
+					</p>
+				</div>
+				<p v-else-if="!singleDayLeave && fromDate" class="text-[13px] text-ink-500">To take only one shift off, pick the same From and To date.</p>
+			</template>
+
 			<template v-if="isTime">
 				<div v-if="dayLoading" class="flex items-center gap-2 text-sm text-ink-500"><Spinner class="h-4 w-4" /> Loading your shift…</div>
 				<p v-else-if="dayError" class="rounded-xl bg-danger-soft p-3 text-sm text-danger">{{ dayError }}</p>
@@ -155,7 +203,7 @@ const hint = computed(() => PERMISSION_TYPES.find((t) => t.value === kind.value)
 				<p v-else-if="day && !day.sessions.length" class="rounded-xl bg-ink-50 p-3 text-sm text-ink-600">You have no shift on this day.</p>
 				<template v-else-if="day">
 					<div>
-						<span class="label">Shift session</span>
+						<span class="label">Which shift?</span>
 						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Shift session">
 							<button
 								v-for="(s, i) in day.sessions"

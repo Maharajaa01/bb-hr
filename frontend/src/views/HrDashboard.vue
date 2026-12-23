@@ -105,7 +105,7 @@ const setupIssues = computed(() => {
 					<h2 class="section-title mb-4">By department today</h2>
 					<ul class="space-y-3">
 						<li v-for="d in data.departments" :key="d.department">
-							<div class="mb-1 flex justify-between gap-2 text-sm"><span class="truncate font-medium">{{ d.department.replace(/ - BBA$/, "") }}</span><span class="tabular shrink-0 text-ink-500">{{ d.present }} / {{ d.total }}</span></div>
+							<div class="mb-1 flex justify-between gap-2 text-sm"><span class="truncate font-medium">{{ d.department.replace(/ - BB$/, "") }}</span><span class="tabular shrink-0 text-ink-500">{{ d.present }} / {{ d.total }}</span></div>
 							<div class="h-2 rounded-full bg-brand-50"><div class="h-2 rounded-full bg-brand-500" :style="{ width: `${(d.present / Math.max(d.total, 1)) * 100}%` }" /></div>
 						</li>
 					</ul>

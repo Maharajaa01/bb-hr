@@ -150,7 +150,7 @@ def work_days(employees):
 	run out (no weekly offs near today) is read from its last four weeks of weekly offs.
 	A list with no weekly offs at all means every day is a working day.
 	"""
-	from bb_academy_hrms.api.holidays import holiday_list_for
+	from bb_academy_hrms.api.holidays import holiday_list_for, linked_lists
 
 	by_list = {}
 	for e in employees:
@@ -164,7 +164,7 @@ def work_days(employees):
 				getdate(d)
 				for d in frappe.get_all(
 					"Holiday",
-					filters={"parent": hl, "weekly_off": 1, "holiday_date": ["<=", add_days(t, 28)]},
+					filters={"parent": ["in", linked_lists(hl)], "weekly_off": 1, "holiday_date": ["<=", add_days(t, 28)]},
 					order_by="holiday_date desc",
 					limit=60,
 					pluck="holiday_date",
@@ -303,6 +303,8 @@ def _parse_list(value):
 @frappe.whitelist(methods=["GET"])
 def get_planner():
 	"""Employees with their current and upcoming shifts, and every shift timing."""
+	from bb_academy_hrms.api.team import photo_url  # team imports shifts
+
 	perm.require_hr()
 	types = _shift_types()
 	employees = frappe.get_all(
@@ -316,6 +318,7 @@ def get_planner():
 	for e in employees:
 		e.work_days = days.get(e.name, list(range(7)))
 		e.pop("holiday_list", None)
+		e.image = photo_url(e.name, e.image)
 	by_emp = {}
 	for a in _assignments([e.name for e in employees]):
 		st = types.get(a.shift_type)

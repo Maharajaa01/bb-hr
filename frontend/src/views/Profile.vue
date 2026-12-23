@@ -43,7 +43,7 @@ const active = computed(() => session.employee?.status === "Active")
 				<span v-if="session.employee" class="self-start text-[13px] font-medium" :class="active ? 'text-success' : 'text-danger'">{{ session.employee.status }} ●</span>
 			</div>
 			<dl v-if="session.employee" class="relative mt-4 grid grid-cols-2 gap-3 text-[13px]">
-				<div><dt class="text-ink-500">Department</dt><dd class="font-medium">{{ session.employee.department?.replace(/ - BBA$/, "") || "—" }}</dd></div>
+				<div><dt class="text-ink-500">Department</dt><dd class="font-medium">{{ session.employee.department?.replace(/ - BB$/, "") || "—" }}</dd></div>
 				<div><dt class="text-ink-500">Joined</dt><dd class="font-medium">{{ formatDate(session.employee.date_of_joining) }}</dd></div>
 			</dl>
 		</section>

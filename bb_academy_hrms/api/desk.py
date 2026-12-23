@@ -190,7 +190,7 @@ def hr_department_today():
 	rows = _day_rows(_scoped_employees(s), getdate(today()))
 	agg = {}
 	for r in rows:
-		d = (r["department"] or _("No Department")).replace(" - BBA", "")
+		d = (r["department"] or _("No Department")).removesuffix(" - BB")
 		a = agg.setdefault(d, [0, 0])
 		a[0] += 1
 		if r["status"] in ("Present", "Half Day", "Work From Home"):

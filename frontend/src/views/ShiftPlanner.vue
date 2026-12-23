@@ -200,7 +200,7 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 				<label class="block"><span class="sr-only">Department</span>
 					<select v-model="department" class="field h-11 text-sm">
 						<option value="">All departments</option>
-						<option v-for="d in data.departments" :key="d" :value="d">{{ d.replace(/ - BBA$/, "") }}</option>
+						<option v-for="d in data.departments" :key="d" :value="d">{{ d.replace(/ - BB$/, "") }}</option>
 					</select>
 				</label>
 				<label class="block"><span class="sr-only">Shift</span>
@@ -238,7 +238,7 @@ const byName = computed(() => new Map(employees.value.map((e) => [e.name, e])))
 								<Avatar :name="e.employee_name" :image="e.image" size="lg" class="shrink-0" />
 								<span class="min-w-0">
 									<span class="block truncate font-semibold group-hover:text-brand-700 group-hover:underline">{{ titleCase(e.employee_name) }}</span>
-									<span class="block truncate text-[13px] text-ink-500">{{ titleCase(e.designation) || "—" }}<template v-if="e.department"> · {{ e.department.replace(/ - BBA$/, "") }}</template></span>
+									<span class="block truncate text-[13px] text-ink-500">{{ titleCase(e.designation) || "—" }}<template v-if="e.department"> · {{ e.department.replace(/ - BB$/, "") }}</template></span>
 									<span class="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium" :class="e.shifts.length ? 'text-brand-600' : 'text-danger'">
 										<CalendarClock class="h-3 w-3" /> {{ e.shifts.length ? `${e.shifts.length} ${e.shifts.length === 1 ? "shift" : "shifts"} · View` : "No shift" }}
 										<ChevronRight class="h-3 w-3" />

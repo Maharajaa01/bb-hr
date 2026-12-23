@@ -1,7 +1,9 @@
 """Leave and time permissions: employees raise them, their manager or HR decides.
 
 Types
-  * Leave         - whole working days, from_date .. to_date.
+  * Leave         - whole working days, from_date .. to_date; or, on one day, a single shift
+                    session (e.g. only the evening part of a split shift). A session leave is
+                    paid like a time permission covering that whole session (no Leave Application).
   * Late Arrival  - from the start of a shift session to the time they expect to arrive.
   * Early Exit    - from the time they leave to the end of the session.
   * In Between    - a gap inside one session (from .. to), e.g. 11:00 AM - 11:45 AM.
@@ -24,6 +26,7 @@ from frappe.utils import cint, get_datetime, getdate, now_datetime, today
 from bb_academy_hrms.api.shifts import DAY, hhmm, time12, to_minutes
 from bb_academy_hrms.utils import penalties
 from bb_academy_hrms.utils import permissions as perm
+from bb_academy_hrms.utils.session_holiday import session_holidays
 
 DOCTYPE = "BB HR Permission Request"
 TYPES = ("Leave", "Late Arrival", "Early Exit", "In Between")
@@ -69,7 +72,11 @@ def sessions_on(employee, date):
 	emp = _employee_row(employee)
 	date = getdate(date)
 	holiday = penalties._holidays([emp], date, date).get(emp.name, {}).get(date)
-	segs = penalties.day_segments(penalties.shift_lookup([emp])(emp.name, date))
+	all_segs = penalties.day_segments(penalties.shift_lookup([emp])(emp.name, date))
+	# a session holiday (e.g. morning off on Thaipoosam) needs no permission
+	segs = penalties.active_segments(all_segs, session_holidays([emp.name], date, date).get((emp.name, date), ()))
+	if all_segs and not segs and not holiday:
+		holiday = _("Session holiday")
 	return holiday, segs
 
 
@@ -117,6 +124,25 @@ def _resolve_time(doc, segs):
 	)
 
 
+def is_session_leave(doc):
+	return doc.permission_type == "Leave" and bool(doc.session)
+
+
+def _pick_session(doc, segs):
+	"""Narrow the day's sessions to the one the employee chose (doc.session is its label)."""
+	if not doc.session:
+		return segs
+	chosen = [s for s in segs if penalties.session_label(s) == doc.session]
+	if not chosen:
+		frappe.throw(
+			_("{0} is not one of your shift sessions on {1}. Your sessions that day: {2}.").format(
+				doc.session, frappe.format(doc.from_date, "Date"), ", ".join(penalties.session_label(s) for s in segs)
+			),
+			title=_("Check the Shift"),
+		)
+	return chosen
+
+
 def _working_days(emp, from_date, to_date):
 	"""Dates in the range with a shift and no holiday."""
 	holidays = penalties._holidays([emp], from_date, to_date).get(emp.name, {})
@@ -132,7 +158,7 @@ def _working_days(emp, from_date, to_date):
 def _start_moment(doc, segs_first_day):
 	"""When the leave / permission time begins, for the 'informed beforehand' check."""
 	day = get_datetime(f"{getdate(doc.from_date)} 00:00:00")
-	if doc.permission_type == "Leave":
+	if doc.permission_type == "Leave" and not doc.session:
 		return day + timedelta(minutes=segs_first_day[0].start) if segs_first_day else day
 	return day + timedelta(minutes=doc._from_minutes)
 
@@ -150,14 +176,30 @@ def validate_request(doc):
 		frappe.throw(_("Write a short reason."), title=_("Reason Needed"))
 
 	if before and before.status != "Pending":
-		for f in ("employee", "permission_type", "from_date", "to_date", "from_time", "to_time"):
+		for f in ("employee", "permission_type", "from_date", "to_date", "session", "from_time", "to_time"):
 			if str(before.get(f) or "") != str(doc.get(f) or ""):
 				frappe.throw(_("A decided request cannot be changed. Cancel it and raise a new one."), title=_("Already Decided"))
 	if before and before.status in ("Rejected", "Cancelled") and doc.status != before.status:
 		frappe.throw(_("A {0} request cannot be reopened. Raise a new one.").format(_(before.status).lower()), title=_("Closed"))
 
 	doc.from_date = getdate(doc.from_date)
-	if doc.permission_type == "Leave":
+	doc.session = (doc.session or "").strip() or None
+	if is_session_leave(doc) and len(sessions_on(emp.name, doc.from_date)[1]) <= 1:
+		doc.session = None  # only one session that day: that is a whole-day leave
+	if is_session_leave(doc):
+		doc.to_date = doc.from_date
+		holiday, segs = sessions_on(emp.name, doc.from_date)
+		if holiday:
+			frappe.throw(_("{0} is a holiday for you ({1}).").format(frappe.format(doc.from_date, "Date"), holiday), title=_("Holiday"))
+		if not segs:
+			frappe.throw(_("You have no shift on {0}.").format(frappe.format(doc.from_date, "Date")), title=_("No Shift"))
+		seg = _pick_session(doc, segs)[0]
+		doc.from_time, doc.to_time = hhmm(seg.start) + ":00", hhmm(seg.end) + ":00"
+		doc.minutes = seg.end - seg.start
+		doc.days = 0
+		doc._from_minutes = seg.start
+		first_segs = segs
+	elif doc.permission_type == "Leave":
 		doc.to_date = getdate(doc.to_date or doc.from_date)
 		if doc.to_date < doc.from_date:
 			frappe.throw(_("The end date is before the start date."), title=_("Check the Dates"))
@@ -178,7 +220,7 @@ def validate_request(doc):
 			frappe.throw(_("{0} is a holiday for you ({1}).").format(frappe.format(doc.from_date, "Date"), holiday), title=_("Holiday"))
 		if not segs:
 			frappe.throw(_("You have no shift on {0}.").format(frappe.format(doc.from_date, "Date")), title=_("No Shift"))
-		seg, a, b = _resolve_time(doc, segs)
+		seg, a, b = _resolve_time(doc, _pick_session(doc, segs))
 		doc.from_time, doc.to_time = hhmm(a) + ":00", hhmm(b) + ":00"
 		doc.minutes = b - a
 		doc.session = penalties.session_label(seg)
@@ -214,11 +256,11 @@ def _check_overlap(doc):
 			"from_date": ["<=", doc.to_date],
 			"to_date": [">=", doc.from_date],
 		},
-		fields=["name", "permission_type", "from_date", "to_date", "from_time", "to_time"],
+		fields=["name", "permission_type", "session", "from_date", "to_date", "from_time", "to_time"],
 		ignore_permissions=True,
 	)
 	for o in others:
-		clash = doc.permission_type == "Leave" or o.permission_type == "Leave"
+		clash = (doc.permission_type == "Leave" and not doc.session) or (o.permission_type == "Leave" and not o.session)
 		if not clash:
 			a, b = to_minutes(doc.from_time), to_minutes(doc.to_time)
 			x, y = to_minutes(o.from_time), to_minutes(o.to_time)
@@ -247,7 +289,7 @@ def after_status_change(doc):
 	old = before.status if before else None
 	if old == doc.status:
 		return
-	if doc.permission_type == "Leave" and doc.status == "Approved" and not doc.leave_application:
+	if doc.permission_type == "Leave" and not doc.session and doc.status == "Approved" and not doc.leave_application:
 		doc.db_set("leave_application", _create_leave_application(doc), update_modified=False)
 	elif old == "Approved" and doc.leave_application:
 		_cancel_leave_application(doc.leave_application)
@@ -334,8 +376,12 @@ def get_my_requests(status=None, limit=50):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_request(permission_type, from_date, reason, to_date=None, from_time=None, to_time=None, employee=None, informed=None):
-	"""Raise a request for yourself; HR may record one for any employee (approved straight away)."""
+def create_request(permission_type, from_date, reason, to_date=None, from_time=None, to_time=None, employee=None, informed=None, session=None):
+	"""Raise a request for yourself; HR may record one for any employee (approved straight away).
+
+	session: the shift session's label from get_day_sessions. For Leave it means only that
+	session is taken off on from_date; for time permissions it pins the session the times are in.
+	"""
 	me = perm.get_employee_for_user()
 	on_behalf = bool(employee) and (not me or employee != me.name)
 	if on_behalf:
@@ -352,6 +398,7 @@ def create_request(permission_type, from_date, reason, to_date=None, from_time=N
 			"to_date": to_date or None,
 			"from_time": from_time or None,
 			"to_time": to_time or None,
+			"session": session or None,
 			"reason": reason,
 			"status": "Pending",
 		}

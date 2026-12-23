@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ChevronDown, ExternalLink, Phone, UserRoundPen } from "lucide-vue-next"
-import { computed, ref } from "vue"
+import { ChevronRight, ExternalLink, Phone, UserRoundPen } from "lucide-vue-next"
+import { computed } from "vue"
 
 import { call } from "@/api/client"
 import type { IncompleteProfiles } from "@/api/types"
 import Avatar from "@/components/ui/Avatar.vue"
+import EmptyState from "@/components/ui/EmptyState.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
 import { useResource } from "@/composables/useResource"
 import { titleCase } from "@/lib/format"
@@ -14,7 +15,8 @@ import { useSession } from "@/stores/session"
  * Someone leaves the list as soon as every detail is filled in on their Employee record. */
 const session = useSession()
 const { data, loading } = useResource((signal) => call<IncompleteProfiles>("checkin_report.get_incomplete_profiles", {}, { signal }))
-const expanded = ref(false)
+/** `full`: shown on its own page, list always open. Otherwise the summary card on Home links to that page. */
+const props = defineProps<{ full?: boolean }>()
 
 const people = computed(() => data.value?.employees ?? [])
 const percent = computed(() => (data.value?.total ? Math.round((data.value.complete / data.value.total) * 100) : 0))
@@ -41,7 +43,7 @@ const percent = computed(() => (data.value?.total ? Math.round((data.value.compl
 			<p class="tabular mt-1 text-xs text-ink-500">{{ data.complete }} of {{ data.total }} complete</p>
 		</div>
 
-		<ul v-if="expanded" id="incomplete-profiles-list" class="divide-y divide-ink-100 border-t border-ink-100">
+		<ul v-if="props.full" id="incomplete-profiles-list" class="divide-y divide-ink-100 border-t border-ink-100">
 			<li v-for="p in people" :key="p.employee" class="flex items-start gap-3 px-4 py-3 sm:px-5">
 				<Avatar :name="p.employee_name" :image="p.image" size="sm" />
 				<div class="min-w-0 flex-1">
@@ -73,14 +75,14 @@ const percent = computed(() => (data.value?.total ? Math.round((data.value.compl
 			</li>
 		</ul>
 
-		<button
+		<RouterLink
+			v-if="!props.full"
+			to="/incomplete-profiles"
 			class="flex w-full items-center justify-center gap-1 border-t border-ink-100 py-2.5 text-[13px] font-medium text-brand-500 hover:bg-ink-50"
-			:aria-expanded="expanded"
-			aria-controls="incomplete-profiles-list"
-			@click="expanded = !expanded"
 		>
-			{{ expanded ? "Hide list" : `View ${people.length} ${people.length === 1 ? "person" : "people"}` }}
-			<ChevronDown class="h-4 w-4 transition" :class="expanded && 'rotate-180'" />
-		</button>
+			View {{ people.length }} {{ people.length === 1 ? "person" : "people" }}
+			<ChevronRight class="h-4 w-4" />
+		</RouterLink>
 	</section>
+	<div v-else-if="props.full && data" class="card"><EmptyState title="All details collected" description="Every employee record is complete." /></div>
 </template>

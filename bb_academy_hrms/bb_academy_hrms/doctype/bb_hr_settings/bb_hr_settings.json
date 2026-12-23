@@ -21,6 +21,14 @@
   "face_max_failures",
   "permission_section",
   "permission_rules_from",
+  "recruitment_section",
+  "application_fee",
+  "offer_letter_column",
+  "offer_signatory_name",
+  "offer_signatory_designation",
+  "offer_validity_days",
+  "offer_work_location",
+  "kit_items",
   "locations_section",
   "office_locations"
  ],
@@ -138,6 +146,56 @@
    "description": "From this date: a working day with no check-in in the shift is marked Absent, and salary slips cut pay for absences and late / early / in-between time. Approved permission asked beforehand: 1x pay cut. Without: 2x. Leave empty to keep the rules off."
   },
   {
+   "fieldname": "recruitment_section",
+   "fieldtype": "Section Break",
+   "label": "Recruitment"
+  },
+  {
+   "default": "300",
+   "fieldname": "application_fee",
+   "fieldtype": "Currency",
+   "label": "Job Application Form Fee",
+   "non_negative": 1,
+   "description": "Collected at enquiry, when the brochure and application form are handed over. Copied onto each new Job Applicant; changing it here does not change applicants already recorded."
+  },
+  {
+   "fieldname": "offer_letter_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "offer_signatory_name",
+   "fieldtype": "Data",
+   "label": "Offer Letter Signatory Name",
+   "description": "Printed under the signature line of the offer letter, unless the Job Offer names someone else."
+  },
+  {
+   "fieldname": "offer_signatory_designation",
+   "fieldtype": "Data",
+   "label": "Offer Letter Signatory Designation",
+   "default": "HR Manager"
+  },
+  {
+   "fieldname": "offer_validity_days",
+   "fieldtype": "Int",
+   "label": "Offer Valid For (Days)",
+   "default": "7",
+   "non_negative": 1,
+   "description": "Sets a new Job Offer's expiry date from its offer date."
+  },
+  {
+   "fieldname": "offer_work_location",
+   "fieldtype": "Data",
+   "label": "Default Work Location",
+   "default": "MGR Nagar, Chennai"
+  },
+  {
+   "fieldname": "kit_items",
+   "fieldtype": "Table",
+   "label": "Joining Kit Items",
+   "options": "BB HR Kit Setting",
+   "description": "Items given to staff when they join, with the fixed price they pay for each (not taken from salary). A new Employee gets the rows for their Joining Type."
+  },
+  {
    "fieldname": "locations_section",
    "fieldtype": "Section Break",
    "label": "Office Locations"
@@ -151,7 +209,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-21 13:10:00.000000",
  "modified_by": "Administrator",
  "module": "BB_Academy_HRMS",
  "name": "BB HR Settings",

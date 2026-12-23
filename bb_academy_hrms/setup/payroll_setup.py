@@ -13,8 +13,8 @@ from frappe.utils import getdate
 
 COMPANY = "Black Building Academy"
 CURRENCY = "INR"
-SALARY_ACCOUNT = "Salary - BBA"
-PAYROLL_PAYABLE = "Payroll Payable - BBA"
+SALARY_ACCOUNT = "Salary - BB"
+PAYROLL_PAYABLE = "Payroll Payable - BB"
 EFFECTIVE_FROM = date(2026, 10, 1)
 YEAR_START, YEAR_END = date(2026, 1, 1), date(2026, 12, 31)
 BASE_HOLIDAY_LIST = "BB Academy 2026"  # Sunday weekly off + public holidays (already on site)

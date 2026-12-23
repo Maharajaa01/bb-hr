@@ -146,7 +146,7 @@ def t_self_service_rules(ctx):
 	raises(frappe.ValidationError, api.create_request, "In Between", str(future), "x", from_time="11:00", to_time="11:30", contains="inside one shift session")
 	late = api.create_request("Late Arrival", str(future), "bus", to_time="07:20")
 	check(late["from_time"] == "07:00" and late["minutes"] == 20, late)
-	raises(frappe.PermissionError, api.decide, r["name"], "approve")  # own request
+	raises(frappe.PermissionError, api.decide, r["name"], "approve", confirmed=1)  # own request
 
 	frappe.set_user(ctx.users["other"])
 	raises(frappe.PermissionError, api.get_approvals)
@@ -162,6 +162,37 @@ def t_self_service_rules(ctx):
 	raises(frappe.ValidationError, api.cancel_request, r["name"], contains="already approved")
 	frappe.set_user(ctx.users["hr"])
 	check(api.cancel_request(r["name"])["status"] == "Cancelled", "HR cancels approved")
+
+
+def t_session_leave(ctx):
+	"""Leave for one shift of a split-shift day: no Leave Application, paid as a permission for that session."""
+	from bb_academy_hrms.api import permissions as api
+
+	w = ctx.w
+	evening = "4:30 PM - 9:45 PM"
+	frappe.set_user(ctx.users["e"])
+	future = add_days(today(), 1)
+	while not penalties.day_segments(penalties.shift_lookup(penalties._employees([ctx.e]))(ctx.e, future)) or getdate(future) in penalties._holidays(penalties._employees([ctx.e]), future, future)[ctx.e]:
+		future = add_days(future, 1)
+	r = api.create_request("Leave", str(future), "family", to_date=str(add_days(future, 3)), session=evening)
+	check(r["session"] == evening and r["to_date"] == str(getdate(future)) and r["days"] == 0 and r["minutes"] == 315 and r["from_time"] == "16:30", r)
+	raises(frappe.ValidationError, api.create_request, "Leave", str(future), "x", session="1:00 PM - 2:00 PM", contains="not one of your shift sessions")
+	raises(frappe.ValidationError, api.create_request, "Early Exit", str(future), "x", from_time="21:00", contains="overlaps")
+	morning = api.create_request("Late Arrival", str(future), "bus", to_time="07:30", session="7:00 AM - 10:15 AM")
+	check(morning["minutes"] == 30, "a morning permission does not clash with an evening leave")
+	raises(frappe.ValidationError, api.create_request, "Late Arrival", str(future), "x", to_time="17:00", session="7:00 AM - 10:15 AM", contains="")
+	raises(frappe.ValidationError, api.create_request, "Leave", str(future), "x", contains="overlaps")  # whole day clashes
+
+	# payroll: w[6] skipped the evening session, w[3] skipped both
+	frappe.set_user("Administrator")
+	sl = _hr_record(ctx, "Leave", w[6], session=evening, informed=1)
+	check(not frappe.db.get_value("BB HR Permission Request", sl["name"], "leave_application"), "no unpaid Leave Application for a session leave")
+	_hr_record(ctx, "Leave", w[3], session="7:00 AM - 10:15 AM", informed=1)
+	_hr_record(ctx, "Leave", w[3], session=evening, informed=1)
+	days = {getdate(d.date): d for d in penalties.evaluate([ctx.e], *MONTH)[ctx.e]}
+	check((days[w[6]].permitted, days[w[6]].unpermitted) == (315, 0), days[w[6]])
+	check(days[w[3]].status == "absent" and days[w[3]].absent_penalty == 0, days[w[3]])
+	frappe.db.rollback(save_point="bbhr_perm")  # the month test expects none of these requests
 
 
 def t_month_payroll(ctx):
@@ -230,6 +261,7 @@ TESTS = [
 	("parse split-shift sessions", t_parse_sessions),
 	("late / early / in-between / missed rules", t_analyze_rules),
 	("raise, approve, reject, cancel", t_self_service_rules),
+	("leave for one shift session", t_session_leave),
 	("month: absences, leave, minutes -> salary slip", t_month_payroll),
 	("a later punch removes the Absent mark", t_late_punch_undoes_absent),
 	("rules off when no start date", t_rules_off),

@@ -33,7 +33,7 @@ import StatusBadge from "@/components/ui/StatusBadge.vue"
 import { useNav } from "@/composables/useNav"
 import { NAV_TONES } from "@/layouts/navigation"
 import { useResource } from "@/composables/useResource"
-import { formatDate, formatHours, formatTime, greeting, isoDate, ordinalDate, titleCase } from "@/lib/format"
+import { formatDate, formatTime, greeting, isoDate, ordinalDate, titleCase } from "@/lib/format"
 import { GAP_KINDS } from "@/lib/gaps"
 import { useSession } from "@/stores/session"
 import { useUi } from "@/stores/ui"
@@ -103,7 +103,7 @@ const todayStatus = computed(() => {
 	return "Not Marked"
 })
 
-const departmentName = computed(() => session.employee?.department?.replace(/ - BBA$/, "") || "")
+const departmentName = computed(() => session.employee?.department?.replace(/ - BB$/, "") || "")
 </script>
 
 <template>
@@ -142,7 +142,7 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 							<PartyPopper class="h-3.5 w-3.5 shrink-0" />
 							<span class="truncate">{{ today.holiday.weekly_off ? "Weekly off" : today.holiday.description }}</span>
 						</div>
-						<div class="grid grid-cols-3 gap-1.5 rounded-xl bg-white/15 px-2.5 py-2.5 xs:gap-2 xs:px-3 backdrop-blur-sm lg:min-w-[310px]">
+						<div class="grid grid-cols-2 gap-1.5 rounded-xl bg-white/15 px-2.5 py-2.5 xs:gap-2 xs:px-3 backdrop-blur-sm lg:min-w-[220px]">
 							<div>
 								<p class="text-[11px] font-medium text-brand-100">First in</p>
 								<p class="tabular mt-0.5 whitespace-nowrap text-[13px] font-semibold text-white xs:text-sm sm:text-[15px]">{{ formatTime(today.first_in) }}</p>
@@ -151,13 +151,9 @@ const departmentName = computed(() => session.employee?.department?.replace(/ - 
 								<p class="text-[11px] font-medium text-brand-100">Last out</p>
 								<p class="tabular mt-0.5 whitespace-nowrap text-[13px] font-semibold text-white xs:text-sm sm:text-[15px]">{{ formatTime(today.last_out) }}</p>
 							</div>
-							<div class="min-w-0 border-l border-white/15 pl-2 xs:pl-2.5">
-								<p class="text-[11px] font-medium text-brand-100">Worked</p>
-								<p class="tabular mt-0.5 whitespace-nowrap text-[13px] font-semibold text-white xs:text-sm sm:text-[15px]">{{ formatHours(today.worked_hours) }}</p>
-							</div>
 						</div>
 					</div>
-					<div v-else-if="!error" class="h-[58px] w-full animate-pulse rounded-xl bg-white/15 lg:w-[310px]" aria-hidden="true" />
+					<div v-else-if="!error" class="h-[58px] w-full animate-pulse rounded-xl bg-white/15 lg:w-[220px]" aria-hidden="true" />
 				</div>
 			</div>
 

@@ -134,26 +134,27 @@
    "fieldtype": "Data",
    "label": "Shift Session",
    "read_only": 1,
-   "depends_on": "eval:doc.permission_type!='Leave'"
+   "description": "For a Leave: only this session of the day is taken off (paid like a time permission for the session).",
+   "depends_on": "eval:doc.permission_type!='Leave' || doc.session"
   },
   {
    "fieldname": "from_time",
    "fieldtype": "Time",
    "label": "From Time",
-   "depends_on": "eval:doc.permission_type!='Leave'"
+   "depends_on": "eval:doc.permission_type!='Leave' || doc.session"
   },
   {
    "fieldname": "to_time",
    "fieldtype": "Time",
    "label": "To Time",
-   "depends_on": "eval:doc.permission_type!='Leave'"
+   "depends_on": "eval:doc.permission_type!='Leave' || doc.session"
   },
   {
    "fieldname": "minutes",
    "fieldtype": "Int",
    "label": "Minutes",
    "read_only": 1,
-   "depends_on": "eval:doc.permission_type!='Leave'"
+   "depends_on": "eval:doc.permission_type!='Leave' || doc.session"
   },
   {
    "fieldname": "reason_section",
@@ -202,7 +203,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB_Academy_HRMS",
  "name": "BB HR Permission Request",

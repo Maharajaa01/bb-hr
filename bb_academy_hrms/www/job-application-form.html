@@ -1,0 +1,251 @@
+<!doctype html>
+{%- from "bb_academy_hrms/templates/includes/bb_job_icons.html" import icon, art -%}
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1f3a" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>{{ _("Job Application Form") }} | BB Academy</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/bb_academy_hrms/bbhr/icons/favicon-32.png" />
+  <link rel="stylesheet" href="/assets/bb_academy_hrms/css/bb_job_forms.css?v={{ asset_version }}" />
+  <script>window.csrf_token = "{{ csrf_token }}";</script>
+</head>
+<body>
+{%- set hero_title = _("JOB APPLICATION FORM") -%}
+{%- set hero_tag = _("Chennai's No.1 Academy • Since 2014") -%}
+{% include "bb_academy_hrms/templates/includes/bb_job_hero.html" %}
+
+<main class="bb-wrap">
+{% if state == "invalid" %}
+  <div class="bb-card bb-done" style="margin-top:22px">
+    <div class="big warn">!</div>
+    <h2>{{ _("This link is not valid") }}</h2>
+    <p>{{ _("Please open the link exactly as it is in your email from BB Academy. If you have not registered yet, fill the job enquiry form first.") }}</p>
+    <p style="margin-top:16px"><a class="bb-btn" href="/job-enquiry" style="text-decoration:none">{{ _("Job Enquiry Form") }}</a></p>
+  </div>
+{% elif state == "closed" %}
+  <div class="bb-card bb-done" style="margin-top:22px">
+    <div class="big">✓</div>
+    <h2>{{ _("Hello {0}").format(applicant_name|e) }}</h2>
+    <p>{{ _("Your application is already with our team and can no longer be changed here. We will contact you about the next step.") }}</p>
+  </div>
+{% else %}
+  <div id="bb-form-view">
+    <div class="bb-strap">{{ _("Welcome, {0}").format(applicant_name|e) }}</div>
+    <p class="bb-intro">{{ _("We have filled in the details from your enquiry. Please check them, complete the rest and submit. Fields marked * are required.") }}</p>
+    <div class="bb-meta">
+      {% if registration %}<span>{{ _("Registration") }}: {{ registration|e }}</span>{% endif %}
+      {% if fee_paid %}<span class="paid">✓ {{ _("Registration fee {0} paid").format(fee) }}</span>{% endif %}
+      {% if qualifications %}<span>{{ qualifications|e }}</span>{% endif %}
+    </div>
+    {% if submitted_on %}
+    <div class="bb-alert info">{{ _("You submitted this form on {0}. You can still update it until our team reviews your application.").format(submitted_on) }}</div>
+    {% endif %}
+
+    <form id="bb-application" novalidate>
+      {% for s in sections %}
+      <section class="bb-sec">
+        {% if s.folded %}
+        <details class="bb-card">
+          <summary>{{ s.title|e }} <span class="bb-hint" style="font-weight:600;margin-left:auto">{{ _("Tap to add, if you have it") }}</span></summary>
+        {% else %}
+        <h2 class="bb-sec-title">{{ s.title|e }}</h2>
+        <div class="bb-card">
+        {% endif %}
+          <div class="bb-grid two">
+            {% if loop.first %}
+            <div class="bb-row">
+              <label class="bb-label" for="f-email">{{ icon("mail") }}{{ _("Email") }}</label>
+              <input class="bb-input" id="f-email" value="{{ email_id|e }}" readonly />
+            </div>
+            {% endif %}
+            {% for f in s.fields %}
+            {%- set fid = "f-" ~ f.fieldname -%}
+            <div class="bb-row{% if f.fieldtype in ('Small Text', 'Text') %} wide{% endif %}">
+              <label class="bb-label" for="{{ fid }}">{{ f.label|e }}{% if f.reqd %}<span class="req">*</span>{% endif %}</label>
+              {% if f.fieldtype == "Select" %}
+              <select class="bb-select" id="{{ fid }}" name="{{ f.fieldname }}" {% if f.reqd %}required{% endif %}>
+                <option value="">{{ _("Select") }}</option>
+                {% for o in f.options %}<option value="{{ o|e }}" {% if o == f.value %}selected{% endif %}>{{ (_("Single") if o == "Unmarried" else _(o))|e }}</option>{% endfor %}
+              </select>
+              {% elif f.fieldtype in ("Small Text", "Text") %}
+              <textarea class="bb-textarea" id="{{ fid }}" name="{{ f.fieldname }}" maxlength="1000" {% if f.reqd %}required{% endif %}>{{ f.value|e }}</textarea>
+              {% elif f.fieldtype == "Date" %}
+              <input class="bb-input" type="date" id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.fieldname == "bbhr_date_of_birth" %}data-dob{% endif %} {% if f.reqd %}required{% endif %} />
+              {% elif f.fieldtype == "Percent" %}
+              <input class="bb-input" type="number" inputmode="decimal" min="0" max="100" step="0.01" data-pct id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.read_only %}readonly tabindex="-1" placeholder="{{ _('Calculated from marks') }}"{% endif %} {% if f.reqd %}required{% endif %} />
+              {% elif f.fieldtype == "Int" %}
+              <input class="bb-input" type="number" inputmode="numeric" min="0" step="1" id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.reqd %}required{% endif %} />
+              {% elif f.fieldname in ("phone_number", "bbhr_contact_no_2") %}
+              <div class="bb-prefix"><span>+91</span><input class="bb-input" type="tel" inputmode="numeric" maxlength="10" data-phone id="{{ fid }}" name="{{ f.fieldname }}" value="{{ (f.value or '')[-10:]|e }}" {% if f.reqd %}required{% endif %} /></div>
+              {% else %}
+              <input class="bb-input" id="{{ fid }}" name="{{ f.fieldname }}" maxlength="140" value="{{ f.value|e }}" {% if f.reqd %}required{% endif %} />
+              {% endif %}
+            </div>
+            {% if f.fieldname == "bbhr_date_of_birth" %}
+            {#- Shown only; the server works out the stored age from the date of birth. #}
+            <div class="bb-row">
+              <label class="bb-label" for="f-age">{{ _("Age") }}</label>
+              <input class="bb-input" id="f-age" readonly tabindex="-1" placeholder="{{ _('From date of birth') }}" />
+            </div>
+            {% endif %}
+            {% endfor %}
+          </div>
+        {% if s.folded %}</details>{% else %}</div>{% endif %}
+      </section>
+      {% endfor %}
+
+      <section class="bb-sec">
+        <h2 class="bb-sec-title">{{ _("Photo & Resume") }}</h2>
+        <div class="bb-card bb-grid two">
+          <div class="bb-row">
+            <span class="bb-label">{{ icon("camera") }}{{ _("Passport Photo") }}</span>
+            <div class="bb-file">
+              <label class="bb-file-btn" for="f-photo">{{ art("camera") }}{{ _("Upload Photo (JPG, PNG)") }}</label>
+              <input type="file" id="f-photo" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+              {%- set ph = _("Already uploaded; choose a file to replace it") if has_photo else _("Optional, up to 5 MB") %}
+              <span class="bb-file-name" id="f-photo-name" data-empty="{{ ph }}">{{ ph }}</span>
+            </div>
+          </div>
+          <div class="bb-row">
+            <span class="bb-label">{{ icon("file") }}{{ _("Resume / CV") }}</span>
+            <div class="bb-file">
+              <label class="bb-file-btn" for="f-resume">{{ art("folder") }}{{ _("Upload Resume (PDF, DOC, DOCX)") }}</label>
+              <input type="file" id="f-resume" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+              {%- set rs = _("Already uploaded; choose a file to replace it") if has_resume else _("Optional, up to 5 MB") %}
+              <span class="bb-file-name" id="f-resume-name" data-empty="{{ rs }}">{{ rs }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bb-sec">
+        <div class="bb-card bb-submit-row">
+          <label class="bb-check" id="l-decl"><input type="checkbox" id="f-declaration" /> {{ _("I certify that all answers given herein are true and complete to the best of my knowledge.") }}</label>
+          <button class="bb-btn" type="submit" id="bb-submit">{{ art("rocket", "bb-rocket") }}<span>{{ _("Submit Application") }}</span> →</button>
+        </div>
+        <div class="bb-alert err" id="bb-error" role="alert" hidden></div>
+      </section>
+    </form>
+  </div>
+
+  <div id="bb-done-view" hidden>
+    <div class="bb-card bb-done" style="margin-top:22px">
+      <div class="big">{{ art("check", "bb-check") }}</div>
+      <h2>{{ _("Application Submitted") }}</h2>
+      <p>{{ _("Thank you for applying to BB Academy. Our team will contact you for the communication test and interview.") }}</p>
+    </div>
+  </div>
+{% endif %}
+  <div class="bb-foot">© {{ year }} BB Academy</div>
+</main>
+
+{% if state == "open" %}
+<script src="/assets/bb_academy_hrms/js/bb_job_forms.js?v={{ asset_version }}"></script>
+<script>
+(() => {
+  const { $, $$, post, showError, markInvalid, fileLabel } = window.bbForms;
+  const form = $("#bb-application"), errBox = $("#bb-error");
+  const KEY = {{ key | tojson }};
+  const T = {{ {"fix": _("Please fill or correct these fields:"), "phone_hint": _("enter a valid 10-digit number"), "pct_hint": _("enter a value from 0 to 100"), "date_hint": _("check the date"), "decl": _("Please tick the declaration."), "too_big": _("Files must be 5 MB or smaller.")} | tojson }};
+
+  $$("[data-phone]").forEach((el) => el.addEventListener("input", () => { el.value = el.value.replace(/\D/g, "").slice(0, 10); }));
+  // Age follows the date of birth as it is picked.
+  const dob = $("[data-dob]"), ageBox = $("#f-age");
+  if (dob && ageBox) {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    dob.max = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const showAge = () => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob.value);
+      let age = "";
+      if (m) {
+        const [y, mo, d] = [+m[1], +m[2], +m[3]];
+        const n = now.getFullYear() - y - ((now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) ? 1 : 0);
+        if (n >= 0) age = String(n);
+      }
+      ageBox.value = age;
+    };
+    dob.addEventListener("input", showAge);
+    dob.addEventListener("change", showAge);
+    showAge();
+  }
+
+  // 10th / 12th Percentage follows Mark and Out Of Marks (the server recomputes it on save).
+  for (const p of ["bbhr_sslc", "bbhr_hsc"]) {
+    const mark = $(`#f-${p}_mark`), outOf = $(`#f-${p}_out_of`), pct = $(`#f-${p}_percentage`);
+    if (!mark || !outOf || !pct) continue;
+    const calc = () => {
+      const m = Number(mark.value.trim()), o = Number(outOf.value);
+      if (mark.value.trim() && outOf.value && o > 0 && m >= 0 && m <= o) pct.value = (Math.round((m * 10000) / o) / 100).toString();
+      else if (mark.value.trim() || outOf.value) pct.value = "";
+    };
+    mark.addEventListener("input", calc);
+    outOf.addEventListener("input", calc);
+  }
+
+  fileLabel($("#f-photo"), $("#f-photo-name"));
+  fileLabel($("#f-resume"), $("#f-resume-name"));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errBox.hidden = true;
+    // Each failing field by name ("Section: Label"), with a hint when a value is there but wrong.
+    const nameOf = (el) => {
+      const label = ($(`label[for="${el.id}"]`) || {}).textContent || el.name;
+      const sec = el.closest("section");
+      const title = sec && ($(".bb-sec-title", sec) || $("summary", sec));
+      const section = title ? (title.firstChild.textContent || "").trim() : "";
+      return (section ? section + ": " : "") + label.replace("*", "").trim();
+    };
+    const bad = [];
+    $$("[name]", form).forEach((el) => {
+      const v = el.value.trim();
+      let ok = !el.required || !!v, hint = "";
+      if (ok && v && el.dataset.phone !== undefined) { ok = /^[6-9]\d{9}$/.test(v); hint = T.phone_hint; }
+      if (ok && v && el.dataset.pct !== undefined) { ok = Number(v) >= 0 && Number(v) <= 100; hint = T.pct_hint; }
+      if (ok && v && el.type === "date" && el.max) { ok = v <= el.max; hint = T.date_hint; }
+      if (!ok) {
+        markInvalid(el);
+        bad.push({ el, label: nameOf(el) + (v && hint ? ` (${hint})` : "") });
+        const d = el.closest("details"); if (d) d.open = true;
+      }
+    });
+    const decl = $("#f-declaration");
+    if (!bad.length && !decl.checked) { markInvalid($("#l-decl")); showError(errBox, T.decl); return; }
+    if (bad.length) {
+      showError(errBox, T.fix + "\n" + bad.map((b) => "• " + b.label).join("\n"));
+      bad[0].el.focus({ preventScroll: true });
+      return;
+    }
+    const data = { declaration: 1 };
+    $$("[name]", form).forEach((el) => { data[el.name] = el.value.trim(); });
+    const fd = new FormData();
+    fd.append("key", KEY);
+    fd.append("data", JSON.stringify(data));
+    for (const [id, field] of [["#f-photo", "bbhr_photo"], ["#f-resume", "resume_attachment"]]) {
+      const f = $(id).files[0];
+      if (!f) continue;
+      if (f.size > 5 * 1024 * 1024) { showError(errBox, T.too_big); return; }
+      fd.append(field, f, f.name);
+    }
+    const btn = $("#bb-submit");
+    btn.disabled = true;
+    try {
+      await post("bb_academy_hrms.api.recruitment.submit_application", fd);
+      $("#bb-form-view").hidden = true;
+      $("#bb-done-view").hidden = false;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      showError(errBox, err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endif %}
+</body>
+</html>

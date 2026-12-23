@@ -29,7 +29,7 @@ from frappe import _
 from frappe.utils import add_days, get_datetime, getdate, now_datetime, today
 
 from bb_academy_hrms.api.shifts import TIME_RE
-from bb_academy_hrms.api.team import SESSION_VERDICT_ORDER, SESSIONS, _day_rows
+from bb_academy_hrms.api.team import SESSION_VERDICT_ORDER, SESSIONS, _day_rows, photo_url
 from bb_academy_hrms.utils import permissions as perm
 from bb_academy_hrms.utils.checkin_source import SOURCES, source_of
 from bb_academy_hrms.utils.no_class import SESSION_KEYS, SESSION_NAMES
@@ -306,7 +306,7 @@ def get_biometric_unregistered():
 				"employee_name": e.employee_name,
 				"designation": e.designation,
 				"department": e.department,
-				"image": e.image,
+				"image": photo_url(e.name, e.image),
 				"device_id": e.attendance_device_id,
 				"date_of_joining": e.date_of_joining,
 				"cell_number": phones.get(e.name),
@@ -353,7 +353,7 @@ def get_incomplete_profiles():
 				"employee": e.name,
 				"employee_name": e.employee_name,
 				"designation": e.designation,
-				"image": e.image,
+				"image": photo_url(e.name, e.image),
 				"cell_number": row.get("cell_number") if show_phone else None,
 				"missing": missing,
 			}

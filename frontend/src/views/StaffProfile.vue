@@ -33,7 +33,7 @@ const work = computed<Row[]>(() => {
 	return [
 		{ label: "Employee ID", value: x.name },
 		{ label: "Designation", value: titleCase(x.designation) },
-		{ label: "Department", value: x.department?.replace(/ - BBA$/, "") },
+		{ label: "Department", value: x.department?.replace(/ - BB$/, "") },
 		{ label: "Branch", value: x.branch },
 		{ label: "Hierarchy role", value: x.hierarchy_title },
 		{ label: "Group", value: x.hierarchy_group },

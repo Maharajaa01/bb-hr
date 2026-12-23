@@ -297,7 +297,7 @@ function photoUrl(checkin: string) {
 			<div :class="view === 'calendar' ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8' : ''">
 			<div v-if="view === 'calendar'" class="lg:sticky lg:top-[120px]">
 			<h2 class="section-title mb-2 mt-4">Monthly Attendance</h2>
-			<AttendanceCalendar v-model:month="month" v-model:selected="selected" :statuses="statuses" :marks="marks" :loading="loading" legend />
+			<AttendanceCalendar v-model:month="month" v-model:selected="selected" :statuses="statuses" :marks="marks" :loading="loading" :employee="props.employee" legend />
 			</div>
 			<h2 v-else class="section-title mb-2 mt-4">Monthly Attendance</h2>
 

@@ -8,7 +8,7 @@
  "anonymous": 0,
  "apply_document_permissions": 0,
  "button_label": "Submit Application",
- "client_script": "",
+ "client_script": "// Age follows the date of birth (the server recomputes it on save).\nfrappe.web_form.on(\"bbhr_date_of_birth\", (field, value) => {\n\tlet age = null;\n\tif (value) {\n\t\tconst [y, m, d] = String(value).slice(0, 10).split(\"-\").map(Number), now = new Date();\n\t\tage = now.getFullYear() - y;\n\t\tif (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;\n\t\tif (age < 0) {\n\t\t\tfrappe.msgprint(__(\"Date of Birth cannot be in the future.\"));\n\t\t\tage = null;\n\t\t}\n\t}\n\tfrappe.web_form.set_value(\"bbhr_age\", age);\n});\n\n// 10th / 12th Percentage follows Mark and Out Of Marks (the server recomputes it on save).\nfor (const p of [\"bbhr_sslc\", \"bbhr_hsc\"]) {\n\tconst calc = () => {\n\t\tconst mark = String(frappe.web_form.get_value(`${p}_mark`) || \"\").trim();\n\t\tconst outOf = Number(frappe.web_form.get_value(`${p}_out_of`)) || 0;\n\t\tconst m = Number(mark);\n\t\tif (!mark || !outOf) return;\n\t\tif (Number.isNaN(m) || m < 0 || m > outOf) {\n\t\t\tfrappe.web_form.set_value(`${p}_percentage`, null);\n\t\t\treturn;\n\t\t}\n\t\tfrappe.web_form.set_value(`${p}_percentage`, Math.round((m * 10000) / outOf) / 100);\n\t};\n\tfrappe.web_form.on(`${p}_mark`, calc);\n\tfrappe.web_form.on(`${p}_out_of`, calc);\n}\n",
  "condition_json": "[]",
  "creation": "2026-12-16 15:00:00.000000",
  "doc_type": "Job Applicant",
@@ -22,7 +22,7 @@
  "list_columns": [],
  "login_required": 0,
  "max_attachment_size": 0,
- "modified": "2026-12-16 15:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB_Academy_HRMS",
  "name": "bb-job-application",
@@ -82,6 +82,18 @@
    "fieldtype": "Date",
    "label": "Date of Birth",
    "reqd": 1
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "hidden": 0,
+   "max_length": 0,
+   "max_value": 0,
+   "read_only": 1,
+   "show_in_filter": 0,
+   "fieldname": "bbhr_age",
+   "fieldtype": "Int",
+   "label": "Age",
+   "reqd": 0
   },
   {
    "allow_read_on_all_link_options": 0,
@@ -220,7 +232,10 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
-   "fieldtype": "Column Break"
+   "fieldname": "bbhr_sslc_out_of",
+   "fieldtype": "Int",
+   "label": "Out Of Marks",
+   "reqd": 0
   },
   {
    "allow_read_on_all_link_options": 0,
@@ -229,10 +244,20 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "hidden": 0,
+   "max_length": 0,
+   "max_value": 0,
+   "read_only": 1,
+   "show_in_filter": 0,
    "fieldname": "bbhr_sslc_percentage",
    "fieldtype": "Percent",
    "label": "Percentage (%)",
-   "reqd": 0
+   "reqd": 0,
+   "description": "Calculated from Mark and Out Of Marks."
   },
   {
    "allow_read_on_all_link_options": 0,
@@ -301,7 +326,10 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
-   "fieldtype": "Column Break"
+   "fieldname": "bbhr_hsc_out_of",
+   "fieldtype": "Int",
+   "label": "Out Of Marks",
+   "reqd": 0
   },
   {
    "allow_read_on_all_link_options": 0,
@@ -310,10 +338,20 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "hidden": 0,
+   "max_length": 0,
+   "max_value": 0,
+   "read_only": 1,
+   "show_in_filter": 0,
    "fieldname": "bbhr_hsc_percentage",
    "fieldtype": "Percent",
    "label": "Percentage (%)",
-   "reqd": 0
+   "reqd": 0,
+   "description": "Calculated from Mark and Out Of Marks."
   },
   {
    "allow_read_on_all_link_options": 0,

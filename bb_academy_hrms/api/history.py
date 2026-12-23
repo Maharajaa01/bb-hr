@@ -105,19 +105,22 @@ def get_attendance_history(employee=None, from_date=None, to_date=None, status=N
 	)
 
 	# per-shift verdicts (morning present, evening absent...) for split-shift staff
-	from bb_academy_hrms.api.team import _sessions, _shift_lookup, session_summary
+	from bb_academy_hrms.api.team import _sessions, _shift_lookup, photo_url, session_summary
 
 	from bb_academy_hrms.utils.no_class import no_class_sessions
+	from bb_academy_hrms.utils.session_holiday import session_holidays
 
 	shifts_on = _shift_lookup([frappe._dict(name=employee, default_shift=emp.default_shift)])
 	no_class = no_class_sessions([employee], from_date, to_date)
+	half_off = session_holidays([employee], from_date, to_date)
 	now = now_datetime()
 	for r in rows:
 		r["punches"] = punches.get(str(r.attendance_date), [])
 		logs = [frappe._dict(time=get_datetime(p["time"]), log_type=p["log_type"]) for p in r["punches"]]
 		off = r.status == "On Leave"
 		nc = no_class.get((employee, getdate(r.attendance_date)), frozenset())
-		r["sessions"] = _sessions(shifts_on(r.attendance_date).get(employee, []), logs, r.attendance_date, off, now, nc)
+		ho = half_off.get((employee, getdate(r.attendance_date)), frozenset())
+		r["sessions"] = _sessions(shifts_on(r.attendance_date).get(employee, []), logs, r.attendance_date, off, now, nc, ho)
 
 	time_gaps(employee, emp.default_shift, rows, now)
 	day_verdicts(employee, rows, from_date, to_date)
@@ -129,7 +132,7 @@ def get_attendance_history(employee=None, from_date=None, to_date=None, status=N
 		"employee_name": emp.employee_name,
 		"designation": emp.designation,
 		"department": emp.department,
-		"image": emp.image,
+		"image": photo_url(employee, emp.image),
 		"from_date": str(from_date),
 		"to_date": str(to_date),
 		"rows": rows,
@@ -190,6 +193,7 @@ def time_gaps(employee, default_shift, rows, now):
 	from bb_academy_hrms.api.shifts import time12
 	from bb_academy_hrms.utils import penalties as pen
 	from bb_academy_hrms.utils.no_class import no_class_sessions
+	from bb_academy_hrms.utils.session_holiday import session_holidays
 
 	for r in rows:
 		r["gaps"] = []
@@ -201,11 +205,13 @@ def time_gaps(employee, default_shift, rows, now):
 	permits = pen.approved_permissions([employee], min(days), max(days))
 	logs = pen._logs([employee], min(days), max(days)).get(employee, [])
 	no_class = no_class_sessions([employee], min(days), max(days))
+	half_off = session_holidays([employee], min(days), max(days))
 	for r in rows:
 		d = getdate(r.attendance_date)
 		if d not in days or d > getdate(now):
 			continue
 		segs = pen.active_segments(pen.day_segments(shifts_on(employee, d)), no_class.get((employee, d), ()))
+		segs = pen.active_segments(segs, half_off.get((employee, d), ()))
 		if not segs:
 			continue
 		day_start = get_datetime(f"{d} 00:00:00")

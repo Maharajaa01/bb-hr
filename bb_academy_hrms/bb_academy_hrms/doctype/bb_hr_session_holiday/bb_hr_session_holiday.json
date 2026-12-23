@@ -1,0 +1,74 @@
+{
+ "actions": [],
+ "autoname": "format:SESSHOL-{date}-{session}-{##}",
+ "creation": "2026-12-17 18:00:00.000000",
+ "description": "A holiday for one session of the day only, e.g. Thaipoosam: full-time staff have the morning off but work the evening. That session is paid and not counted as missed.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "date",
+  "session",
+  "column_break_a",
+  "employment_type",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "session",
+   "fieldtype": "Select",
+   "label": "Session Off",
+   "options": "Morning\nAfternoon\nEvening",
+   "default": "Morning",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Morning: shifts starting 4 AM - 12 PM. Afternoon: 12 PM - 4 PM. Evening: 4 PM onwards."
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "employment_type",
+   "fieldtype": "Link",
+   "label": "Applies To",
+   "options": "Employment Type",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Only employees of this employment type. Leave empty for everyone."
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "label": "Holiday",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-17 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB_Academy_HRMS",
+ "name": "BB HR Session Holiday",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "export": 1, "role": "System Manager", "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "export": 1, "role": "HR Manager", "write": 1},
+  {"read": 1, "role": "Employee"}
+ ],
+ "search_fields": "description,session",
+ "sort_field": "date",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "description",
+ "track_changes": 1
+}

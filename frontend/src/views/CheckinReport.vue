@@ -203,7 +203,7 @@ async function saveManual() {
 				<EmptyState :icon="Clock" title="No shifts on this day" description="Nobody has a shift assigned for this date." />
 			</div>
 			<template v-else>
-				<Segmented v-model="session" :options="sessionOptions" label="Session" class="mb-1" />
+				<Segmented v-model="session" :options="sessionOptions" label="Session" stack class="mb-1" />
 				<p class="text-sm font-medium text-ink-800">{{ sessionSummary }}</p>
 				<p class="mb-3 text-[12px] text-ink-500">{{ SESSION_HINT[session] }}</p>
 

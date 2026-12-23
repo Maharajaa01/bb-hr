@@ -53,3 +53,10 @@ export function buildOrgChart(rows: HierarchyRow[]) {
 	const unplaced = roots.filter((r) => !placed.includes(r)).sort((a, b) => a.employee_name.localeCompare(b.employee_name))
 	return { roots: placed, unplaced, nodes }
 }
+
+/** One accent per chart level (top → down), cycling: blue, violet, teal, amber, pink, green. */
+export const LEVEL_COLORS = ["#048EFF", "#7C5CFF", "#0EA5A4", "#F59E0B", "#EC4899", "#22A35A"]
+export const levelColor = (depth: number) => LEVEL_COLORS[depth % LEVEL_COLORS.length]
+
+/** Who is glowing right now ("Find me" / search jump); provided by Hierarchy.vue. */
+export const GLOW_KEY = Symbol("org-glow") as import("vue").InjectionKey<import("vue").Ref<string | null>>

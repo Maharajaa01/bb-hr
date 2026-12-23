@@ -1,0 +1,434 @@
+{
+ "actions": [],
+ "autoname": "JENQ-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "creation": "2026-12-22 10:00:00.000000",
+ "modified": "2026-12-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "description": "A job enquiry from the public form (/job-enquiry) or a walk-in. Submitting a Job Registration for it creates the Job Applicant.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "links": [
+  {
+   "group": "Recruitment",
+   "link_doctype": "BB HR Job Registration",
+   "link_fieldname": "job_enquiry"
+  },
+  {
+   "group": "Recruitment",
+   "link_doctype": "Job Applicant",
+   "link_fieldname": "bbhr_job_enquiry"
+  }
+ ],
+ "module": "BB_Academy_HRMS",
+ "name": "BB HR Job Enquiry",
+ "field_order": [
+  "applicant_name",
+  "phone_number",
+  "email_id",
+  "column_break_a",
+  "status",
+  "enquiry_date",
+  "personal_section",
+  "date_of_birth",
+  "marital_status",
+  "current_status",
+  "column_break_b",
+  "address",
+  "resume",
+  "referral_section",
+  "referral_source",
+  "referral_platform",
+  "column_break_c",
+  "referral_name",
+  "referral_detail",
+  "education_section",
+  "qualifications",
+  "sslc_year",
+  "sslc_medium",
+  "hsc_stream",
+  "hsc_year",
+  "hsc_medium",
+  "column_break_d",
+  "ug_course",
+  "ug_year",
+  "pg_course",
+  "pg_year",
+  "teaching_degree",
+  "teaching_year",
+  "degrees_section",
+  "degrees",
+  "office_section",
+  "job_opening",
+  "designation",
+  "staff_type",
+  "column_break_e",
+  "remarks",
+  "given_section",
+  "given_brochure",
+  "given_calendar",
+  "given_visiting_card",
+  "given_pen",
+  "column_break_f",
+  "given_job_poster",
+  "given_admission_poster",
+  "poster_section",
+  "status_sent",
+  "status_views",
+  "column_break_g",
+  "gift_given"
+ ],
+ "fields": [
+  {
+   "fieldname": "applicant_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "phone_number",
+   "fieldtype": "Data",
+   "label": "Mobile No",
+   "options": "Phone",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "email_id",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email",
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Needed before registration: the application form link is sent here."
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "New\nRegistered\nClosed",
+   "default": "New",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1,
+   "description": "Registered is set by the Job Registration. Choose Closed if the candidate is not going ahead."
+  },
+  {
+   "fieldname": "enquiry_date",
+   "fieldtype": "Date",
+   "label": "Enquiry Date",
+   "default": "Today",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "personal_section",
+   "fieldtype": "Section Break",
+   "label": "Personal Details"
+  },
+  {
+   "fieldname": "date_of_birth",
+   "fieldtype": "Date",
+   "label": "Date of Birth"
+  },
+  {
+   "fieldname": "marital_status",
+   "fieldtype": "Select",
+   "label": "Marital Status",
+   "options": "\nMarried\nUnmarried\nWidowed\nDivorced"
+  },
+  {
+   "fieldname": "current_status",
+   "fieldtype": "Select",
+   "label": "Current Status",
+   "options": "\nWorking\nStudying\nNot Studying & Not Working"
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address"
+  },
+  {
+   "fieldname": "resume",
+   "fieldtype": "Attach",
+   "label": "Resume"
+  },
+  {
+   "fieldname": "referral_section",
+   "fieldtype": "Section Break",
+   "label": "Referred / Identified By"
+  },
+  {
+   "fieldname": "referral_source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "\nSocial Media\nGoogle Search\nStudent\nFriend\nBB Academy Employee\nNeighbour",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "referral_platform",
+   "fieldtype": "Select",
+   "label": "Social Media Platform",
+   "options": "\nWhatsApp\nWhatsApp Status\nInstagram\nYouTube\nFacebook",
+   "depends_on": "eval:doc.referral_source=='Social Media'"
+  },
+  {
+   "fieldname": "column_break_c",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "referral_name",
+   "fieldtype": "Data",
+   "label": "Referrer Name",
+   "depends_on": "eval:['Student','Friend','BB Academy Employee'].includes(doc.referral_source)",
+   "description": "Student, friend or employee who referred the candidate."
+  },
+  {
+   "fieldname": "referral_detail",
+   "fieldtype": "Data",
+   "label": "Referrer Detail",
+   "depends_on": "eval:['Student','Friend','BB Academy Employee'].includes(doc.referral_source)",
+   "description": "Student: class / standard. Friend: contact. Employee: Present Employee or Past Employee."
+  },
+  {
+   "fieldname": "education_section",
+   "fieldtype": "Section Break",
+   "label": "Educational Qualification"
+  },
+  {
+   "fieldname": "qualifications",
+   "fieldtype": "Data",
+   "label": "Qualifications",
+   "in_standard_filter": 1,
+   "description": "Levels ticked on the enquiry form, e.g. 10th, 12th, UG."
+  },
+  {
+   "fieldname": "sslc_year",
+   "fieldtype": "Data",
+   "label": "10th Year of Passing"
+  },
+  {
+   "fieldname": "sslc_medium",
+   "fieldtype": "Select",
+   "label": "10th Medium",
+   "options": "\nEnglish\nTamil"
+  },
+  {
+   "fieldname": "hsc_stream",
+   "fieldtype": "Select",
+   "label": "12th Stream / Group",
+   "options": "\nMaths-Biology\nPure Science\nComputer Science\nComputer Application\nBusiness Maths\nCommerce\nArts"
+  },
+  {
+   "fieldname": "hsc_year",
+   "fieldtype": "Data",
+   "label": "12th Year of Passing"
+  },
+  {
+   "fieldname": "hsc_medium",
+   "fieldtype": "Select",
+   "label": "12th Medium",
+   "options": "\nEnglish\nTamil"
+  },
+  {
+   "fieldname": "column_break_d",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ug_course",
+   "fieldtype": "Data",
+   "label": "UG Course(s)"
+  },
+  {
+   "fieldname": "ug_year",
+   "fieldtype": "Select",
+   "label": "UG Current Year / Status",
+   "options": "\n1st Year\n2nd Year\n3rd Year\n4th Year\nCompleted"
+  },
+  {
+   "fieldname": "pg_course",
+   "fieldtype": "Data",
+   "label": "PG Course(s)"
+  },
+  {
+   "fieldname": "pg_year",
+   "fieldtype": "Select",
+   "label": "PG Current Year / Status",
+   "options": "\n1st Year\n2nd Year\nCompleted"
+  },
+  {
+   "fieldname": "teaching_degree",
+   "fieldtype": "Data",
+   "label": "Teaching Degree(s)"
+  },
+  {
+   "fieldname": "teaching_year",
+   "fieldtype": "Select",
+   "label": "Teaching Degree Status",
+   "options": "\n1st Year\n2nd Year\nCompleted"
+  },
+  {
+   "fieldname": "degrees_section",
+   "fieldtype": "Section Break",
+   "label": "Degrees: Status & Year of Passing"
+  },
+  {
+   "fieldname": "degrees",
+   "fieldtype": "Table",
+   "label": "Degrees",
+   "options": "BB HR Job Enquiry Degree",
+   "description": "One row per degree, with its status and year of passing."
+  },
+  {
+   "fieldname": "office_section",
+   "fieldtype": "Section Break",
+   "label": "Office Use",
+   "description": "Copied to the Job Applicant on registration."
+  },
+  {
+   "fieldname": "job_opening",
+   "fieldtype": "Link",
+   "label": "Job Opening",
+   "options": "Job Opening"
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Link",
+   "label": "Designation",
+   "options": "Designation"
+  },
+  {
+   "fieldname": "staff_type",
+   "fieldtype": "Select",
+   "label": "Staff Type",
+   "options": "\nTeaching\nNon-Teaching"
+  },
+  {
+   "fieldname": "column_break_e",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "given_section",
+   "fieldtype": "Section Break",
+   "label": "Given at Enquiry"
+  },
+  {
+   "fieldname": "given_brochure",
+   "fieldtype": "Check",
+   "label": "Internship Brochure"
+  },
+  {
+   "fieldname": "given_calendar",
+   "fieldtype": "Check",
+   "label": "Calendar"
+  },
+  {
+   "fieldname": "given_visiting_card",
+   "fieldtype": "Check",
+   "label": "Visiting Card"
+  },
+  {
+   "fieldname": "given_pen",
+   "fieldtype": "Check",
+   "label": "Pen"
+  },
+  {
+   "fieldname": "column_break_f",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "given_job_poster",
+   "fieldtype": "Check",
+   "label": "Job Related Poster"
+  },
+  {
+   "fieldname": "given_admission_poster",
+   "fieldtype": "Check",
+   "label": "Students Admission Poster"
+  },
+  {
+   "fieldname": "poster_section",
+   "fieldtype": "Section Break",
+   "label": "Poster Status",
+   "description": "The candidate shares our poster as their status."
+  },
+  {
+   "fieldname": "status_sent",
+   "fieldtype": "Check",
+   "label": "Status Sent"
+  },
+  {
+   "fieldname": "status_views",
+   "fieldtype": "Int",
+   "label": "Status Views Count",
+   "non_negative": 1,
+   "depends_on": "status_sent"
+  },
+  {
+   "fieldname": "column_break_g",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gift_given",
+   "fieldtype": "Check",
+   "label": "Gift Given"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  }
+ ],
+ "search_fields": "applicant_name,phone_number,email_id",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "applicant_name",
+ "show_title_field_in_link": 1,
+ "track_changes": 1
+}

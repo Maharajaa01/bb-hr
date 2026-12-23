@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import cint, today
 
 from bb_academy_hrms.api import checkin_report
+from bb_academy_hrms.api.team import photo_url
 from bb_academy_hrms.utils import permissions as perm
 
 
@@ -25,7 +26,7 @@ def get_session():
 			"designation": emp.designation,
 			"department": emp.department,
 			"company": emp.company,
-			"image": emp.image,
+			"image": photo_url(emp.name, emp.image),
 			"status": emp.status,
 			"date_of_joining": str(emp.date_of_joining) if emp.date_of_joining else None,
 		}

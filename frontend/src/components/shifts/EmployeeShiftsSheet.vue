@@ -40,7 +40,7 @@ const first = computed(() => titleCase(props.employee?.employee_name ?? ""))
 				<Avatar :name="employee.employee_name" :image="employee.image" size="lg" />
 				<div class="min-w-0 flex-1">
 					<p class="truncate font-semibold">{{ titleCase(employee.employee_name) }}</p>
-					<p class="truncate text-[13px] text-ink-600">{{ titleCase(employee.designation) || employee.name }}<template v-if="employee.department"> · {{ employee.department.replace(/ - BBA$/, "") }}</template></p>
+					<p class="truncate text-[13px] text-ink-600">{{ titleCase(employee.designation) || employee.name }}<template v-if="employee.department"> · {{ employee.department.replace(/ - BB$/, "") }}</template></p>
 					<div v-if="current.length" class="mt-1.5 flex flex-wrap gap-1.5">
 						<span v-for="s in current" :key="s.assignment" class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium" :class="periodOf(s.start).chip">
 							<component :is="periodOf(s.start).icon" class="h-3.5 w-3.5" />

@@ -186,6 +186,22 @@ HIERARCHY_FIELDS = {
 }
 
 
+# A new year's Holiday List names the list it carries on from, so BB HR reads the pair as one
+# calendar: December stays right after staff move to the new list, January before they do.
+HOLIDAY_FIELDS = {
+	"Holiday List": [
+		{
+			"fieldname": "bbhr_continues_from",
+			"fieldtype": "Link",
+			"options": "Holiday List",
+			"label": "Continues From",
+			"description": "Last year's list for the same staff (e.g. BB Academy 2026 for BB Academy 2027). BB HR reads them together.",
+			"insert_after": "to_date",
+		}
+	],
+}
+
+
 def after_install():
 	after_migrate()
 
@@ -194,10 +210,12 @@ def after_migrate():
 	create_custom_fields(CHECKIN_FIELDS, update=True)
 	create_custom_fields(PAYROLL_FIELDS, update=True)
 	create_custom_fields(HIERARCHY_FIELDS, update=True)
+	create_custom_fields(HOLIDAY_FIELDS, update=True)
 	recruitment.setup()
 	setup_payroll_components()
 	tidy_workspaces()
 	require_employee_email()
+	hide_employee_fields()
 	fetch_face_models()
 
 
@@ -229,13 +247,9 @@ def separate_recruitment_and_payroll():
 	"Salary Payout" page (which it replaces), with "Tax & Benefits" under it.
 	Runs on every migrate because an HRMS update re-syncs its workspaces.
 	"""
+	recruitment.build_workspace()
 	if frappe.db.exists("Workspace", "Recruitment"):
-		frappe.db.set_value(
-			"Workspace",
-			"Recruitment",
-			{"parent_page": "", "is_hidden": 0, "sequence_id": RECRUITMENT_SEQUENCE},
-			update_modified=False,
-		)
+		frappe.db.set_value("Workspace", "Recruitment", "sequence_id", RECRUITMENT_SEQUENCE, update_modified=False)
 
 	if not frappe.db.exists("Workspace", "Payroll") and frappe.db.exists("Workspace", "Salary Payout"):
 		source = frappe.get_doc("Workspace", "Salary Payout")
@@ -297,6 +311,31 @@ def require_employee_email():
 		make_property_setter("Employee", "company_email", prop, value, ptype, validate_fields_for_doctype=False)
 
 
+# Employee form fields/sections this academy does not use. A hidden section hides its fields too.
+HIDDEN_EMPLOYEE_FIELDS = (
+	"approvers_section",  # Attendance & Leaves > Approvers (only HR Manager approves)
+	"contract_end_date",
+	"payroll_cost_center",
+	"provident_fund_account",
+	"micr_code",
+	"iban",
+	"health_insurance_section",
+	"passport_details_section",
+)
+
+
+def hide_employee_fields():
+	"""Hide unused Employee fields on the Desk form (property setters, so ERPNext/HRMS updates keep them hidden)."""
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	meta = frappe.get_meta("Employee")
+	for fieldname in HIDDEN_EMPLOYEE_FIELDS:
+		if not meta.has_field(fieldname):
+			continue
+		make_property_setter("Employee", fieldname, "hidden", 1, "Check", validate_fields_for_doctype=False)
+	frappe.clear_cache(doctype="Employee")
+
+
 def setup_payroll_components():
 	"""Deduction components for the permission rules; best effort so migrate never fails on accounts."""
 	from bb_academy_hrms.utils import penalties
@@ -323,7 +362,7 @@ def sync():
 
 	bench --site <site> execute bb_academy_hrms.setup.install.sync
 	"""
-	for name in ("bb_hr_office_location", "bb_hr_settings", "bb_hr_face_profile", "bb_hr_permission_request"):
+	for name in ("bb_hr_kit_setting", "bb_hr_kit_item", "bb_hr_demo_panel", "bb_hr_office_location", "bb_hr_settings", "bb_hr_face_profile", "bb_hr_permission_request", "bb_hr_no_class", "bb_hr_session_holiday"):
 		frappe.reload_doc("bb_academy_hrms", "doctype", name, force=True)
 	after_migrate()
 	frappe.db.commit()

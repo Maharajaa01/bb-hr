@@ -73,7 +73,7 @@ async function mountDashboard() {
 			employee_name: "Asha Kumar",
 			first_name: "Asha",
 			designation: "Senior Instructor",
-			department: "Academics - BBA",
+			department: "Academics - BB",
 			company: "Black Building Academy",
 			image: null,
 			status: "Active",

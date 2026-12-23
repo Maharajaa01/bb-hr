@@ -4,6 +4,7 @@ The rule (Black Building Academy):
 
   * Absent on a working day (no check-in during the shift):
       - approved Leave permission, raised beforehand  -> 1 day's pay cut (unpaid leave)
+        (a Leave for one session of the day counts as a time permission for that session)
       - otherwise                                     -> 2 days' pay cut
   * Time missed inside a shift session (late arrival, early exit, a gap in between,
     a whole session of a split shift skipped):
@@ -44,6 +45,7 @@ from frappe.utils import add_days, cint, flt, get_datetime, getdate, today
 
 from bb_academy_hrms.api.shifts import DAY, _assignments, sessions_of, time12, to_minutes
 from bb_academy_hrms.utils.no_class import no_class_sessions
+from bb_academy_hrms.utils.session_holiday import session_holidays
 
 # key -> (salary component, abbreviation)
 COMPONENTS = {
@@ -288,18 +290,19 @@ def approved_permissions(names, from_date, to_date):
 			"status": "Approved",
 			"from_date": ["<=", to_date],
 		},
-		fields=["employee", "permission_type", "from_date", "to_date", "from_time", "to_time", "informed"],
+		fields=["employee", "permission_type", "session", "from_date", "to_date", "from_time", "to_time", "informed"],
 		ignore_permissions=True,
 	)
 	for r in rows:
-		if r.permission_type == "Leave":
+		if r.permission_type == "Leave" and not r.session:
 			d, end = getdate(r.from_date), getdate(r.to_date or r.from_date)
 			while d <= end:
 				if d >= getdate(from_date):
 					key = out[(r.employee, d)]
 					key["leave"] = bool(key["leave"]) or bool(cint(r.informed))
 				d += timedelta(days=1)
-		elif r.permission_type in TIME_TYPES and getdate(r.from_date) >= getdate(from_date):
+		elif (r.permission_type in TIME_TYPES or r.session) and r.from_time and getdate(r.from_date) >= getdate(from_date):
+			# a time permission, or a Leave for one session only: it covers those minutes
 			a, b = to_minutes(r.from_time), to_minutes(r.to_time)
 			if b <= a:
 				b += DAY
@@ -350,19 +353,20 @@ def evaluate(employee_names, from_date, to_date):
 	attendance = _attendance(names, from_date, to_date)
 	permits = approved_permissions(names, from_date, to_date)
 	no_class = no_class_sessions(names, from_date, to_date)
+	half_off = session_holidays(names, from_date, to_date)
 
 	out = {}
 	for emp in employees:
 		days = []
 		d = from_date
 		while d <= to_date:
-			days.append(_evaluate_day(emp, d, shifts_on, holidays.get(emp.name, {}), logs[emp.name], attendance, permits, no_class))
+			days.append(_evaluate_day(emp, d, shifts_on, holidays.get(emp.name, {}), logs[emp.name], attendance, permits, no_class, half_off))
 			d += timedelta(days=1)
 		out[emp.name] = days
 	return out
 
 
-def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits, no_class=None):
+def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits, no_class=None, half_off=None):
 	day = frappe._dict(date=str(d), status="present", absent_penalty=0, permitted=0, unpermitted=0, no_class=0, scheduled=0, gaps=[], note="")
 	if not _in_service(emp, d):
 		day.status = "not_in_service"
@@ -373,6 +377,11 @@ def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits, no_cla
 	segs = day_segments(shifts_on(emp.name, d))
 	if not segs:
 		day.status = "no_shift"
+		return day
+	# a session holiday (e.g. morning off on Thaipoosam) is paid and simply not scheduled
+	segs = active_segments(segs, (half_off or {}).get((emp.name, d), ()))
+	if not segs:
+		day.status, day.note = "holiday", _("Session holiday")
 		return day
 	day.scheduled = sum(s.end - s.start for s in segs)
 	att = attendance.get((emp.name, d))
@@ -400,6 +409,10 @@ def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits, no_cla
 
 	if (att and att.status == "Absent") or (not att and result.absent):
 		day.status = "absent"
+		covered = _covered_by_times(active, permit["times"])
+		if permit["leave"] is None and covered is not None:
+			# every session taken off through session leaves / permissions: like a whole-day leave
+			permit = {**permit, "leave": covered}
 		if permit["leave"] is None:
 			day.absent_penalty, day.note = 1, _("Absent without approved leave")
 		elif not permit["leave"]:
@@ -417,6 +430,19 @@ def _evaluate_day(emp, d, shifts_on, holidays, logs, attendance, permits, no_cla
 
 	day.permitted, day.unpermitted, day.gaps = result.permitted, result.unpermitted, result.gaps
 	return day
+
+
+def _covered_by_times(segs, permits):
+	"""None unless approved time permissions cover every minute of every session; then whether all were informed."""
+	if not permits or not segs:
+		return None
+	used = []
+	for seg in segs:
+		hits = [(a, b, ok) for a, b, ok in permits if a < seg.end and b > seg.start]
+		if round(_overlap(seg.start, seg.end, [(a, b) for a, b, _ok in hits])) < seg.end - seg.start:
+			return None
+		used += hits
+	return all(ok for _a, _b, ok in used)
 
 
 def summarize(days, daily_rate=None):

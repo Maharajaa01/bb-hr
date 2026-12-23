@@ -321,6 +321,14 @@ export interface HolidayCalendar {
 	year: number
 	holidays: Holiday[]
 	upcoming: Holiday[]
+	/** one session off, the rest of the day worked (e.g. full-time staff: morning off on Thaipoosam) */
+	session_holidays: SessionHoliday[]
+}
+
+export interface SessionHoliday {
+	date: string
+	description: string
+	session: "Morning" | "Afternoon" | "Evening"
 }
 
 export interface TeamRow {

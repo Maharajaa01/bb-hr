@@ -1,0 +1,448 @@
+<!doctype html>
+{%- from "bb_academy_hrms/templates/includes/bb_job_icons.html" import icon, art -%}
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1f3a" />
+  <title>{{ _("Job Enquiry Form") }} | BB Academy</title>
+  <meta name="description" content="{{ _('Interested in working at BB Academy? Fill this quick job enquiry form and our team will contact you.') }}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="{{ _('BB Academy: Job Enquiry Form') }}" />
+  <meta property="og:description" content="{{ _('We are hiring! Fill this quick 2-minute form and our team will contact you.') }}" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/bb_academy_hrms/bbhr/icons/favicon-32.png" />
+  <link rel="stylesheet" href="/assets/bb_academy_hrms/css/bb_job_forms.css?v={{ asset_version }}" />
+  <script>window.csrf_token = "{{ csrf_token }}";</script>
+</head>
+<body>
+{%- set hero_title = _("JOB ENQUIRY FORM") -%}
+{%- set hero_tag = _("We're Hiring: Teaching & Non-Teaching Staff") -%}
+{% include "bb_academy_hrms/templates/includes/bb_job_hero.html" %}
+
+<main class="bb-wrap">
+  <div id="bb-form-view">
+    <div class="bb-strap">{{ _("Work With Us") }}</div>
+    <p class="bb-intro">{{ _("Tell us a little about yourself and our team will contact you. It takes about 2 minutes; fields marked * are required.") }}</p>
+
+    <form id="bb-enquiry" novalidate>
+      <!-- ── Basic information ── -->
+      <section class="bb-sec">
+        <h2 class="bb-sec-title">{{ _("Basic Information") }}</h2>
+        <div class="bb-card bb-grid two">
+          <div class="bb-row inline">
+            <label class="bb-label" for="f-name">{{ icon("user") }}<span>{{ _("Name") }}<span class="req">*</span></span></label>
+            <input class="bb-input" id="f-name" name="applicant_name" autocomplete="name" maxlength="140" placeholder="{{ _('Enter Full Name') }}" required />
+          </div>
+          <div class="bb-row inline">
+            <label class="bb-label" for="f-phone">{{ icon("phone") }}<span>{{ _("Mobile No") }}<span class="req">*</span></span></label>
+            <div class="bb-prefix"><span>+91</span><input class="bb-input" id="f-phone" name="phone_number" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="{{ _('10-digit Mobile Number') }}" required /></div>
+          </div>
+          <div class="bb-row inline">
+            <label class="bb-label" for="f-dob">{{ icon("calendar") }}<span>{{ _("Date of Birth (DOB)") }}<span class="req">*</span></span></label>
+            <input class="bb-input" id="f-dob" name="date_of_birth" type="date" max="{{ max_dob }}" min="{{ min_dob }}" required />
+          </div>
+          <div class="bb-row inline">
+            <label class="bb-label" for="f-email">{{ icon("mail") }}<span>{{ _("Email") }}<span class="req">*</span></span></label>
+            <div>
+              <input class="bb-input" id="f-email" name="email_id" type="email" autocomplete="email" maxlength="140" placeholder="{{ _('you@example.com') }}" required />
+              <div class="bb-hint">{{ _("Your application form will be sent here after registration.") }}</div>
+            </div>
+          </div>
+          <div class="bb-row inline">
+            <label class="bb-label" for="f-address">{{ icon("pin") }}<span>{{ _("Address") }}<span class="req">*</span></span></label>
+            <input class="bb-input" id="f-address" name="address" autocomplete="street-address" maxlength="500" placeholder="{{ _('Full Address & City') }}" required />
+          </div>
+          <div class="bb-row inline">
+            <label class="bb-label" for="f-age">{{ icon("cake") }}<span>{{ _("Age") }}</span></label>
+            <div class="bb-age"><input class="bb-input" id="f-age" readonly tabindex="-1" placeholder="—" /><span class="bb-hint">{{ _("Auto-calculated from DOB") }}</span></div>
+          </div>
+          <div class="bb-row inline">
+            <span class="bb-label" id="l-marital">{{ icon("rings") }}<span>{{ _("Marital Status") }}<span class="req">*</span></span></span>
+            <div class="bb-chips" id="g-marital" role="radiogroup" aria-labelledby="l-marital">
+              <span class="bb-chip" role="radio" data-value="Single">{{ art("single") }}{{ _("Single") }}</span>
+              <span class="bb-chip" role="radio" data-value="Married">{{ art("married") }}{{ _("Married") }}</span>
+              <span class="bb-chip" role="radio" data-value="Divorced">{{ art("divorced") }}{{ _("Divorced") }}</span>
+              <span class="bb-chip" role="radio" data-value="Widow">{{ art("widow") }}{{ _("Widow") }}</span>
+            </div>
+          </div>
+          <div class="bb-row inline">
+            <span class="bb-label" id="l-status">{{ icon("status") }}<span>{{ _("Current Status") }}<span class="req">*</span></span></span>
+            <div class="bb-chips" id="g-status" role="radiogroup" aria-labelledby="l-status">
+              <span class="bb-chip" role="radio" data-value="Working">{{ art("working") }}{{ _("Working") }}</span>
+              <span class="bb-chip" role="radio" data-value="Studying">{{ art("studying") }}{{ _("Studying") }}</span>
+              <span class="bb-chip" role="radio" data-value="Not Studying & Not Working">{{ art("idle") }}{{ _("Not Studying & Not Working") }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Referred / identified by ── -->
+      <section class="bb-sec">
+        <h2 class="bb-sec-title" id="l-ref">{{ _("How Did You Hear About Us?") }}<span class="req" style="color:var(--danger);margin-left:-6px">*</span></h2>
+        <div class="bb-card">
+          <div class="bb-tiles" id="g-ref" role="radiogroup" aria-labelledby="l-ref">
+            <span class="bb-tile" role="radio" data-value="Social Media">{{ art("social") }}{{ _("Social Media") }}</span>
+            <span class="bb-tile" role="radio" data-value="Google Search">{{ art("google") }}{{ _("Google Search") }}</span>
+            <span class="bb-tile" role="radio" data-value="Student">{{ art("student") }}{{ _("Student") }}</span>
+            <span class="bb-tile" role="radio" data-value="Friend">{{ art("friend") }}{{ _("Friend") }}</span>
+            <span class="bb-tile" role="radio" data-value="BB Academy Employee">{{ art("employee") }}{{ _("BB Academy Employee") }}</span>
+            <span class="bb-tile" role="radio" data-value="Neighbour">{{ art("neighbour") }}{{ _("Neighbour") }}</span>
+          </div>
+
+          <div class="bb-sub" data-for="Social Media" hidden>
+            <div class="bb-sub-title" id="l-platform">{{ _("Choose Platform") }} *</div>
+            <div class="bb-chips" id="g-platform" role="radiogroup" aria-labelledby="l-platform">
+              <span class="bb-chip" role="radio" data-value="WhatsApp">{{ art("whatsapp") }}WhatsApp</span>
+              <span class="bb-chip" role="radio" data-value="WhatsApp Status">{{ art("wa_status") }}WhatsApp Status</span>
+              <span class="bb-chip" role="radio" data-value="Instagram">{{ art("instagram") }}Instagram</span>
+              <span class="bb-chip" role="radio" data-value="YouTube">{{ art("youtube") }}YouTube</span>
+              <span class="bb-chip" role="radio" data-value="Facebook">{{ art("facebook") }}Facebook</span>
+            </div>
+          </div>
+          {%- for src, name_label, detail_label, detail_type in [
+            ("Student", _("Student Name"), _("Class / Standard"), "text"),
+            ("Friend", _("Friend's Name"), _("Contact / Detail"), "text"),
+          ] %}
+          <div class="bb-sub" data-for="{{ src }}" hidden>
+            <div class="bb-grid two">
+              <div class="bb-row"><label class="bb-sub-title" for="ref-name-{{ loop.index }}">{{ name_label }} *</label><input class="bb-input" id="ref-name-{{ loop.index }}" data-ref="name" maxlength="140" /></div>
+              <div class="bb-row"><label class="bb-sub-title" for="ref-detail-{{ loop.index }}">{{ detail_label }}</label><input class="bb-input" id="ref-detail-{{ loop.index }}" data-ref="detail" maxlength="140" /></div>
+            </div>
+          </div>
+          {%- endfor %}
+          <div class="bb-sub" data-for="BB Academy Employee" hidden>
+            <div class="bb-grid two">
+              <div class="bb-row"><label class="bb-sub-title" for="ref-name-emp">{{ _("Employee Name") }} *</label><input class="bb-input" id="ref-name-emp" data-ref="name" maxlength="140" /></div>
+              <div class="bb-row">
+                <span class="bb-sub-title" id="l-emp">{{ _("The employee is") }} *</span>
+                <div class="bb-chips" id="g-emp" role="radiogroup" aria-labelledby="l-emp">
+                  <span class="bb-chip" role="radio" data-value="Present Employee">{{ art("employee") }}{{ _("Present Working Employee") }}</span>
+                  <span class="bb-chip" role="radio" data-value="Past Employee">{{ art("past_employee") }}{{ _("Past Working Employee") }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Dynamic educational qualification flow ── -->
+      <section class="bb-sec">
+        <h2 class="bb-sec-title">{{ _("Educational Qualification") }}</h2>
+        <p class="bb-hint" style="margin:-4px 4px 10px">{{ _("Tap each qualification you have (or are studying) and fill in all its details before choosing the next.") }}</p>
+        <div class="bb-quals" id="quals">
+          {%- macro medium() -%}
+              <div class="bb-q-sub">{{ _("Medium") }}</div>
+              <div class="bb-chips" data-q="medium" data-label="{{ _('Medium') }}" role="radiogroup" aria-label="{{ _('Medium') }}">
+                {% for m in ["English", "Tamil"] %}<span class="bb-chip" role="radio" data-value="{{ m }}">{{ _(m) }}</span>{% endfor %}
+              </div>
+          {%- endmacro -%}
+          {%- macro year_select(label) -%}
+              <select class="bb-select" data-q="year" data-label="{{ _('Year of Passing') }}" aria-label="{{ label }}"><option value="">{{ _("Year of Passing") }}</option>{% for y in years %}<option>{{ y }}</option>{% endfor %}</select>
+          {%- endmacro -%}
+          <div class="bb-q" data-level="10th">
+            <button type="button" class="bb-q-head" aria-pressed="false">10th <span class="tick">✓</span></button>
+            <div class="bb-q-body">
+              <div class="bb-q-sub">{{ _("10th (SSLC) Details") }}</div>
+              <div><span class="bb-pill">{{ _("10th Passed / SSLC") }}</span></div>
+              {{ medium() }}
+              <div class="bb-q-arrow">↓</div>
+              {{ year_select(_("10th Year of Passing")) }}
+            </div>
+          </div>
+          <div class="bb-q" data-level="12th">
+            <button type="button" class="bb-q-head" aria-pressed="false">12th <span class="tick">✓</span></button>
+            <div class="bb-q-body">
+              <div class="bb-q-sub">{{ _("12th (HSC) Stream / Group") }}</div>
+              <div class="bb-chips" data-q="stream" data-label="{{ _('Stream / Group') }}" role="radiogroup" aria-label="{{ _('12th Stream') }}">
+                {% for g in hsc_streams %}<span class="bb-chip" role="radio" data-value="{{ g }}">{{ g }}</span>{% endfor %}
+              </div>
+              {{ medium() }}
+              <div class="bb-q-arrow">↓</div>
+              {{ year_select(_("12th Year of Passing")) }}
+            </div>
+          </div>
+          {%- for level, title, courses, years_opts in [
+            ("UG", _("UG (Undergraduate)"), ["BE / B.Tech", "BCA", "B.Com", "BBA", "B.Sc", "BA", "Other"], [("1st Year", _("1st Year")), ("2nd Year", _("2nd Year")), ("3rd Year", _("3rd Year")), ("4th Year", _("4th Year")), ("Completed", _("Completed / Graduate"))]),
+            ("PG", _("PG (Postgraduate)"), ["MBA", "MCA", "ME / M.Tech", "M.Com", "M.Sc", "MA", "Other"], [("1st Year", _("1st Year")), ("2nd Year", _("2nd Year")), ("Completed", _("Completed / Post-Graduate"))]),
+          ] %}
+          <div class="bb-q" data-level="{{ level }}">
+            <button type="button" class="bb-q-head" aria-pressed="false">{{ title }} <span class="tick">✓</span></button>
+            <div class="bb-q-body">
+              <div class="bb-q-sub">{{ _("Step 1: Choose Course") }} <span class="bb-q-note">{{ _("(choose all you have)") }}</span></div>
+              <div class="bb-chips" data-q="course" data-label="{{ _('Course') }}" role="group" aria-label="{{ level }} {{ _('Course') }}">
+                {% for c in courses %}<span class="bb-chip" role="checkbox" data-value="{{ c }}">{{ _("+ Other") if c == "Other" else c }}</span>{% endfor %}
+              </div>
+              <input class="bb-input" data-q="other" data-label="{{ _('Other course name') }}" maxlength="140" placeholder="{{ _('Enter your course') }}" hidden />
+              <div class="bb-q-arrow">↓</div>
+              <div class="bb-q-sub">{{ _("Step 2: Status & Year of Passing for each") }} <span class="bb-q-note">{{ _("(expected year, if still studying)") }}</span></div>
+              <div class="bb-deg-rows" data-statuses='{{ years_opts | tojson }}'><div class="bb-hint">{{ _("Choose a course above first.") }}</div></div>
+            </div>
+          </div>
+          {%- endfor %}
+          <div class="bb-q" data-level="B.Ed / M.Ed / M.Phil">
+            <button type="button" class="bb-q-head" aria-pressed="false">B.Ed / M.Ed / M.Phil <span class="tick">✓</span></button>
+            <div class="bb-q-body">
+              <div class="bb-q-sub">{{ _("Step 1: Select Degree") }} <span class="bb-q-note">{{ _("(choose all you have)") }}</span></div>
+              <div class="bb-chips" data-q="course" data-label="{{ _('Degree') }}" role="group" aria-label="{{ _('Degree') }}">
+                {% for c in ["B.Ed", "M.Ed", "M.Phil"] %}<span class="bb-chip" role="checkbox" data-value="{{ c }}">{{ c }}</span>{% endfor %}
+              </div>
+              {%- set teach_statuses = [("1st Year", _("1st Year")), ("2nd Year", _("2nd Year")), ("Completed", _("Completed"))] %}
+              <div class="bb-q-arrow">↓</div>
+              <div class="bb-q-sub">{{ _("Step 2: Status & Year of Passing for each") }} <span class="bb-q-note">{{ _("(expected year, if still studying)") }}</span></div>
+              <div class="bb-deg-rows" data-statuses='{{ teach_statuses | tojson }}'><div class="bb-hint">{{ _("Choose a course above first.") }}</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="bb-alert err" id="bb-q-error" role="alert" hidden></div>
+        <template id="bb-deg-years"><option value="">{{ _("Year of Passing") }}</option>{% for y in degree_years %}<option>{{ y }}</option>{% endfor %}</template>
+      </section>
+
+      <!-- ── Submission & attachment ── -->
+      <section class="bb-sec">
+        <h2 class="bb-sec-title">{{ _("Resume (Optional)") }}</h2>
+        <div class="bb-card bb-submit-row">
+          <div class="bb-row inline">
+            <span class="bb-label">{{ icon("file") }}<span>{{ _("Resume Upload") }}</span></span>
+            <div class="bb-file">
+              <label class="bb-file-btn" for="f-resume">{{ art("folder") }}{{ _("Upload Resume / CV (PDF, DOC, DOCX)") }}</label>
+              <input type="file" id="f-resume" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+              <span class="bb-file-name" id="f-resume-name" data-empty="{{ _('Optional, up to 5 MB') }}">{{ _("Optional, up to 5 MB") }}</span>
+            </div>
+          </div>
+          <button class="bb-btn" type="submit" id="bb-submit">{{ art("rocket", "bb-rocket") }}<span>{{ _("Submit Job Enquiry") }}</span> →</button>
+        </div>
+        <div class="bb-alert err" id="bb-error" role="alert" hidden></div>
+      </section>
+    </form>
+  </div>
+
+  <div id="bb-done-view" hidden>
+    <div class="bb-card bb-done" style="margin-top:22px">
+      <div class="big">{{ art("check", "bb-check") }}</div>
+      <h2 id="bb-done-title">{{ _("Thank you!") }}</h2>
+      <p>{{ _("We have received your job enquiry. Our team will contact you on your mobile number to complete your registration. After registration, the job application form will be emailed to you with your details already filled in.") }}</p>
+    </div>
+  </div>
+  <div class="bb-foot">© {{ year }} BB Academy</div>
+</main>
+
+<script src="/assets/bb_academy_hrms/js/bb_job_forms.js?v={{ asset_version }}"></script>
+<script>
+(() => {
+  const { $, $$, radioGroup, checkGroup, post, showError, markInvalid, fileLabel } = window.bbForms;
+  const form = $("#bb-enquiry"), errBox = $("#bb-error");
+  const T = {{ messages | tojson }};
+
+  // Age from DOB
+  const dob = $("#f-dob"), age = $("#f-age");
+  dob.addEventListener("change", () => {
+    const d = new Date(dob.value), n = new Date();
+    if (isNaN(d)) { age.value = ""; return; }
+    let a = n.getFullYear() - d.getFullYear();
+    if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--;
+    age.value = a >= 0 ? `${a} ${T.years}` : "";
+  });
+  $("#f-phone").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); });
+
+  const marital = radioGroup($("#g-marital"));
+  const status = radioGroup($("#g-status"));
+  const platform = radioGroup($("#g-platform"));
+  const empStatus = radioGroup($("#g-emp"));
+  const ref = radioGroup($("#g-ref"), (v) => {
+    $$(".bb-sub").forEach((s) => { s.hidden = s.dataset.for !== v; });
+  });
+
+  // Qualification cards. Tap the header to toggle; choosing anything inside selects the card.
+  // A ticked card must be complete before another one can be opened.
+  const qErr = $("#bb-q-error");
+  const quals = $$(".bb-q").map((card) => {
+    const head = $(".bb-q-head", card);
+    const other = $("[data-q=other]", card);
+    const groups = {};
+    // One row (status + year of passing) per ticked course.
+    const rowBox = $(".bb-deg-rows", card), rows = new Map();
+    const statuses = rowBox ? JSON.parse(rowBox.dataset.statuses) : [];
+    const rowName = (c) => (c === "Other" ? (other && other.value.trim()) || T.other_course : c);
+    const syncRows = (picked) => {
+      if (!rowBox) return;
+      [...rows.keys()].forEach((c) => { if (!picked.includes(c)) { rows.get(c).el.remove(); rows.delete(c); } });
+      picked.forEach((c) => {
+        if (rows.has(c)) return;
+        const el = document.createElement("div");
+        el.className = "bb-deg-row";
+        el.innerHTML = `<div class="bb-deg-name"></div><div class="bb-chips" role="radiogroup"></div><select class="bb-select"></select>`;
+        const statusEl = el.children[1], year = el.children[2];
+        statuses.forEach(([v, l]) => {
+          const chip = document.createElement("span");
+          chip.className = "bb-chip"; chip.setAttribute("role", "radio"); chip.dataset.value = v; chip.textContent = l;
+          statusEl.appendChild(chip);
+        });
+        year.innerHTML = $("#bb-deg-years").innerHTML;
+        const r = { course: c, el, statusEl, year, name: el.children[0] };
+        r.status = radioGroup(statusEl, (v) => {
+          year.options[0].textContent = v && v !== "Completed" ? T.deg_expected : T.deg_year;
+          if (!q.missing().length) { card.classList.remove("bb-q-incomplete"); qErr.hidden = true; }
+        });
+        year.addEventListener("change", () => { year.classList.remove("bb-invalid"); if (!q.missing().length) qErr.hidden = true; });
+        r.name.textContent = rowName(c);
+        statusEl.setAttribute("aria-label", `${rowName(c)} ${T.deg_status}`);
+        year.setAttribute("aria-label", `${rowName(c)} ${T.deg_year}`);
+        rows.set(c, r);
+      });
+      // keep rows in the chips' order
+      picked.forEach((c) => rowBox.appendChild(rows.get(c).el));
+      const hint = $(".bb-hint", rowBox);
+      if (hint) hint.hidden = picked.length > 0;
+    };
+    const q = {
+      level: card.dataset.level, card,
+      on: () => card.classList.contains("on"),
+      value() {
+        const v = {};
+        Object.entries(groups).forEach(([k, g]) => { v[k] = g.get(); });
+        $$("select[data-q]", card).forEach((el) => { v[el.dataset.q] = el.value; });
+        if (other && !other.hidden) v.other = other.value.trim();
+        if (rowBox) v.degrees = [...rows.values()].map((r) => ({ course: r.course, status: r.status.get(), year: r.year.value }));
+        return v;
+      },
+      // [{el, label}] of what this card still needs.
+      missing() {
+        const v = q.value(), out = [];
+        $$("[data-q]", card).forEach((el) => {
+          const k = el.dataset.q;
+          if (k === "other") {
+            if (!el.hidden && !el.value.trim()) out.push({ el, label: `${q.level}: ${el.dataset.label}` });
+            return;
+          }
+          const empty = Array.isArray(v[k]) ? !v[k].length : !v[k];
+          if (empty) out.push({ el, label: `${q.level}: ${el.dataset.label}` });
+        });
+        rows.forEach((r) => {
+          const n = q.level.includes("B.Ed") ? rowName(r.course) : `${q.level} ${rowName(r.course)}`;
+          if (!r.status.get()) out.push({ el: r.statusEl, label: `${n}: ${T.deg_status}` });
+          if (!r.year.value) out.push({ el: r.year, label: `${n}: ${T.deg_year}` });
+        });
+        return out;
+      },
+    };
+    const setOn = (on) => {
+      card.classList.toggle("on", on);
+      head.setAttribute("aria-pressed", on ? "true" : "false");
+      $("#quals").classList.remove("bb-invalid");
+      if (!on) card.classList.remove("bb-q-incomplete");
+    };
+    // Opening this card is refused while another ticked card is unfinished.
+    const mayOpen = () => {
+      if (q.on()) return true;
+      const open = quals.find((o) => o !== q && o.on() && o.missing().length);
+      if (!open) { qErr.hidden = true; return true; }
+      const gaps = open.missing();
+      gaps.forEach((g) => markInvalid(g.el));
+      open.card.classList.remove("bb-q-incomplete"); void open.card.offsetWidth; open.card.classList.add("bb-q-incomplete");
+      qErr.textContent = T.q_first.replace("{0}", open.level) + "\n" + gaps.map((g) => "• " + g.label).join("\n");
+      qErr.hidden = false;
+      open.card.scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    };
+    head.addEventListener("click", () => { if (q.on()) setOn(false); else if (mayOpen()) setOn(true); });
+    $$("[role=radiogroup], [role=group]", card).forEach((g) => {
+      const make = g.getAttribute("role") === "group" ? checkGroup : radioGroup;
+      groups[g.dataset.q] = make(g, (v) => {
+        setOn(true);
+        if (g.dataset.q === "course" && other) {
+          const show = v.includes("Other");
+          other.hidden = !show;
+          if (show && !other.value) other.focus();
+        }
+        if (g.dataset.q === "course") syncRows(v);
+        if (!q.missing().length) { card.classList.remove("bb-q-incomplete"); qErr.hidden = true; }
+      }, mayOpen);
+    });
+    $$("select[data-q]", card).forEach((el) => {
+      el.addEventListener("mousedown", (e) => { if (!mayOpen()) e.preventDefault(); });
+      el.addEventListener("change", () => { if (el.value) setOn(true); if (!q.missing().length) qErr.hidden = true; });
+    });
+    if (other) other.addEventListener("input", () => {
+      const r = rows.get("Other");
+      if (r) r.name.textContent = rowName("Other");
+      if (!q.missing().length) qErr.hidden = true;
+    });
+    return q;
+  });
+
+  fileLabel($("#f-resume"), $("#f-resume-name"));
+
+  // Returns [{el, label}] for every field that is missing or wrong, in page order.
+  function validate() {
+    const bad = [];
+    const need = (el, ok, label) => { if (!ok) { markInvalid(el); bad.push({ el, label }); } };
+    const val = (id) => $(id).value.trim();
+    const fix = (filled, name, hint) => (filled ? `${name} (${hint})` : name);
+    need($("#f-name"), val("#f-name").length >= 2, fix(val("#f-name"), T.f.name, T.f.name_hint));
+    need($("#f-phone"), /^[6-9]\d{9}$/.test(val("#f-phone")), fix(val("#f-phone"), T.f.phone, T.f.phone_hint));
+    need($("#f-dob"), !!dob.value, T.f.dob);
+    need($("#f-email"), /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val("#f-email")), fix(val("#f-email"), T.f.email, T.f.email_hint));
+    need($("#f-address"), val("#f-address").length >= 5, fix(val("#f-address"), T.f.address, T.f.address_hint));
+    need($("#g-marital"), !!marital.get(), T.f.marital);
+    need($("#g-status"), !!status.get(), T.f.status);
+    need($("#g-ref"), !!ref.get(), T.f.ref);
+    if (ref.get() === "Social Media") need($("#g-platform"), !!platform.get(), T.f.platform);
+    const sub = $(`.bb-sub[data-for="${ref.get()}"] [data-ref=name]`);
+    if (sub) need(sub, sub.value.trim().length > 0, $(`label[for="${sub.id}"]`).textContent.replace("*", "").trim());
+    if (ref.get() === "BB Academy Employee") need($("#g-emp"), !!empStatus.get(), T.f.emp_status);
+    const picked = quals.filter((q) => q.on());
+    need($("#quals"), picked.length > 0, T.f.quals);
+    picked.forEach((q) => q.missing().forEach((m) => need(m.el, false, m.label)));
+    return bad;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errBox.hidden = true;
+    const bad = validate();
+    if (bad.length) {
+      showError(errBox, T.fix + "\n" + bad.map((b) => "• " + b.label).join("\n"));
+      if (bad[0].el.focus) bad[0].el.focus({ preventScroll: true });
+      return;
+    }
+    const sub = $(`.bb-sub[data-for="${ref.get()}"]`);
+    const data = {
+      applicant_name: $("#f-name").value.trim(),
+      phone_number: $("#f-phone").value,
+      email_id: $("#f-email").value.trim(),
+      date_of_birth: dob.value,
+      address: $("#f-address").value.trim(),
+      marital_status: marital.get(),
+      current_status: status.get(),
+      referral_source: ref.get(),
+      referral_platform: platform.get(),
+      referral_name: sub && $("[data-ref=name]", sub) ? $("[data-ref=name]", sub).value.trim() : "",
+      referral_detail: ref.get() === "BB Academy Employee" ? empStatus.get()
+        : sub && $("[data-ref=detail]", sub) ? $("[data-ref=detail]", sub).value.trim() : "",
+      qualifications: Object.fromEntries(quals.filter((q) => q.on()).map((q) => [q.level, q.value()])),
+    };
+    const fd = new FormData();
+    fd.append("data", JSON.stringify(data));
+    const resume = $("#f-resume").files[0];
+    if (resume) {
+      if (resume.size > 5 * 1024 * 1024) { showError(errBox, T.too_big); return; }
+      fd.append("resume", resume, resume.name);
+    }
+    const btn = $("#bb-submit");
+    btn.disabled = true;
+    try {
+      await post("bb_academy_hrms.api.recruitment.submit_enquiry", fd);
+      $("#bb-done-title").textContent = T.thanks.replace("{0}", data.applicant_name);
+      $("#bb-form-view").hidden = true;
+      $("#bb-done-view").hidden = false;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      showError(errBox, err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

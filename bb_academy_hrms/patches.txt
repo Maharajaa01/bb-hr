@@ -7,3 +7,5 @@
 bb_academy_hrms.patches.enable_face_verification
 bb_academy_hrms.patches.shift_names_12_hour
 bb_academy_hrms.patches.backfill_checkin_source
+bb_academy_hrms.patches.seed_joining_kit_items
+bb_academy_hrms.patches.separate_job_enquiry

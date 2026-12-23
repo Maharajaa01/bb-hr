@@ -74,10 +74,7 @@ app_license = "mit"
 # ----------
 
 # add methods and filters to jinja environment
-# jinja = {
-# 	"methods": "bb_academy_hrms.utils.jinja_methods",
-# 	"filters": "bb_academy_hrms.utils.jinja_filters"
-# }
+jinja = {"methods": ["bb_academy_hrms.utils.letters.bb_logo_data_uri"]}
 
 # Installation
 # ------------
@@ -255,6 +252,7 @@ doctype_js = {
 	"Employee": "public/js/employee.js",
 	# Hiring flow: Job Offer → Appointment Letter / Employee Onboarding → Employee → Training Event
 	"Job Offer": "public/js/job_offer.js",
+	"Job Applicant": "public/js/job_applicant.js",
 	"Employee Onboarding": "public/js/employee_onboarding.js",
 }
 
@@ -292,11 +290,16 @@ doc_events = {
 	"Job Applicant": {
 		"validate": "bb_academy_hrms.utils.job_applicant.validate",
 	},
+	"Job Offer": {
+		"validate": "bb_academy_hrms.utils.letters.job_offer_validate",
+	},
 	"Employee": {
 		"validate": [
 			"bb_academy_hrms.integrations.zkteco_push.employee_validate",
 			"bb_academy_hrms.utils.employee_user.employee_validate",
+			"bb_academy_hrms.utils.joining_kit.employee_validate",
 		],
+		"after_insert": "bb_academy_hrms.utils.joining_kit.employee_after_insert",
 		"on_update": "bb_academy_hrms.integrations.zkteco_push.employee_on_update",
 	},
 	"Employee Checkin": {
