@@ -18,7 +18,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 MEDIUM = "\nEnglish\nTamil"
-HSC_STREAMS = "\nMaths-Biology\nPure Science\nComputer Science\nComputer Application\nBusiness Maths\nCommerce\nArts"
+HSC_STREAMS = "\nBiology\nComputer Science\nPure Science\nBusiness Maths\nComputer Application\nStatistics\nHistory\nPolitical Science"
 UG_YEARS = "\n1st Year\n2nd Year\n3rd Year\n4th Year\nCompleted"
 TWO_YEARS = "\n1st Year\n2nd Year\nCompleted"
 RATING = "\nPerfect\nOk\nNot Ok"

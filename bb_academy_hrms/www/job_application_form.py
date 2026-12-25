@@ -21,7 +21,7 @@ def page_context(context):
 	frappe.db.commit()  # get_csrf_token may have written the session
 	context.no_cache = 1
 	context.year = getdate(today()).year
-	context.asset_version = "20261222b"
+	context.asset_version = "20261224c"
 
 
 def get_context(context):

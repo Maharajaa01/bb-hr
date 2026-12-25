@@ -36,9 +36,11 @@ EMPLOYEE_REFERRER = ("Present Employee", "Past Employee")
 LEVELS = ("10th", "12th", "UG", "PG", "B.Ed / M.Ed / M.Phil")
 UG_COURSES = ("BE / B.Tech", "BCA", "B.Com", "BBA", "B.Sc", "BA")
 PG_COURSES = ("MBA", "MCA", "ME / M.Tech", "M.Com", "M.Sc", "MA")
-HSC_STREAMS = (
-	"Maths-Biology", "Pure Science", "Computer Science", "Computer Application", "Business Maths", "Commerce", "Arts",
-)
+HSC_GROUPS = {
+	"Science Group": ("Biology", "Computer Science", "Pure Science"),
+	"Commerce Group": ("Business Maths", "Computer Application", "Statistics", "History", "Political Science"),
+}
+HSC_STREAMS = tuple(s for streams in HSC_GROUPS.values() for s in streams)
 MEDIUMS = ("English", "Tamil")
 UG_YEARS = ("1st Year", "2nd Year", "3rd Year", "4th Year", "Completed")
 TWO_YEARS = ("1st Year", "2nd Year", "Completed")
@@ -116,6 +118,17 @@ def _year(value, label):
 	if not re.fullmatch(r"(19|20)\d{2}", value) or int(value) > getdate(today()).year + 6:
 		frappe.throw(_("Invalid {0}.").format(_(label)))
 	return value
+
+
+def _time(value, label, required=True):
+	value = _clean(value, 8)
+	if not value:
+		if required:
+			frappe.throw(_("Please enter {0}.").format(_(label)))
+		return None
+	if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?", value):
+		frappe.throw(_("Please enter a valid {0}.").format(_(label)))
+	return value if len(value) == 8 else f"{value}:00"
 
 
 def _dob(value):
@@ -250,7 +263,9 @@ def submit_enquiry(data):
 		values["sslc_year"] = _year(q.get("year"), "10th Year of Passing") or _missing("10th Year of Passing")
 	if "12th" in levels:
 		q = quals["12th"]
-		values["hsc_stream"] = _pick(q.get("stream"), HSC_STREAMS, "12th Stream / Group", required=True)
+		hsc_group = _pick(q.get("hsc_group"), HSC_GROUPS, "12th Group", required=True)
+		values["hsc_group"] = hsc_group
+		values["hsc_stream"] = _pick(q.get("stream"), HSC_GROUPS[hsc_group], "12th Stream / Subject", required=True)
 		values["hsc_medium"] = _pick(q.get("medium"), MEDIUMS, "12th Medium", required=True)
 		values["hsc_year"] = _year(q.get("year"), "12th Year of Passing") or _missing("12th Year of Passing")
 	# UG / PG / teaching degrees: several courses each, every one with its own status and year of passing.
@@ -266,6 +281,18 @@ def submit_enquiry(data):
 		mine = [r for r in values["degrees"] if r["level"] == level]
 		values[summary[0]] = ", ".join(r["course"] for r in mine)[:140]
 		values[summary[1]] = mine[0]["status"]
+
+	if any(r["status"] != "Completed" for r in values["degrees"]):
+		start = _time(d.college_start_time, "College Start Time", required=True)
+		end = _time(d.college_end_time, "College End Time", required=True)
+		home = _time(d.reach_home_time, "Time to reach home", required=True)
+		if end <= start:
+			frappe.throw(_("College End Time must be after College Start Time."))
+		if home < end:
+			frappe.throw(_("Time to reach home cannot be before College End Time."))
+		values["college_start_time"] = start
+		values["college_end_time"] = end
+		values["reach_home_time"] = home
 
 	enquiry = frappe.get_doc(values)
 	enquiry.insert(ignore_permissions=True)

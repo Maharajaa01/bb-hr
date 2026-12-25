@@ -6,6 +6,7 @@ its Job Registration (the form-fee bill) is submitted.
 
 import frappe
 from frappe.model.document import Document
+from frappe.utils import get_time
 
 # Enquiry field → Job Applicant field, copied when the applicant is created.
 APPLICANT_FIELDS = {
@@ -68,7 +69,27 @@ class BBHRJobEnquiry(Document):
 			if group:
 				applicant.set(f"{prefix}_course", ", ".join(r.course for r in group))
 				applicant.set(f"{prefix}_year", group[0].status)
+		timing = self._format_college_timing()
+		if timing:
+			rows = self.get("degrees") or []
+			for prefix, predicate in (
+				("bbhr_ug", lambda r: r.level == "UG"),
+				("bbhr_pg", lambda r: r.level == "PG"),
+				("bbhr_bed", lambda r: r.level == "B.Ed / M.Ed / M.Phil" and r.course == "B.Ed"),
+				("bbhr_med", lambda r: r.level == "B.Ed / M.Ed / M.Phil" and r.course != "B.Ed"),
+			):
+				if any(predicate(r) and r.status and r.status != "Completed" for r in rows):
+					applicant.set(f"{prefix}_timing", timing)
 		applicant.bbhr_referred_by = self.referred_by()
 		applicant.bbhr_job_enquiry = self.name
 		applicant.status = "Open"
 		return applicant
+
+	def _format_college_timing(self):
+		if not (self.college_start_time and self.college_end_time):
+			return None
+		fmt = lambda t: get_time(t).strftime("%I:%M %p")
+		text = f"{fmt(self.college_start_time)} - {fmt(self.college_end_time)}"
+		if self.reach_home_time:
+			text += f" (Home: {fmt(self.reach_home_time)})"
+		return text

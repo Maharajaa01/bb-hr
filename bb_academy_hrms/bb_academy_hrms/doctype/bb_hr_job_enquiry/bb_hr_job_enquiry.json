@@ -3,7 +3,7 @@
  "autoname": "JENQ-.YYYY.-.#####",
  "naming_rule": "Expression (old style)",
  "creation": "2026-12-22 10:00:00.000000",
- "modified": "2026-12-22 12:00:00.000000",
+ "modified": "2026-12-24 12:25:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "description": "A job enquiry from the public form (/job-enquiry) or a walk-in. Submitting a Job Registration for it creates the Job Applicant.",
@@ -47,6 +47,7 @@
   "qualifications",
   "sslc_year",
   "sslc_medium",
+  "hsc_group",
   "hsc_stream",
   "hsc_year",
   "hsc_medium",
@@ -59,6 +60,11 @@
   "teaching_year",
   "degrees_section",
   "degrees",
+  "college_timing_section",
+  "college_start_time",
+  "college_end_time",
+  "column_break_timing",
+  "reach_home_time",
   "office_section",
   "job_opening",
   "designation",
@@ -224,10 +230,17 @@
    "options": "\nEnglish\nTamil"
   },
   {
+   "fieldname": "hsc_group",
+   "fieldtype": "Select",
+   "label": "12th Group",
+   "options": "\nScience Group\nCommerce Group",
+   "in_standard_filter": 1
+  },
+  {
    "fieldname": "hsc_stream",
    "fieldtype": "Select",
-   "label": "12th Stream / Group",
-   "options": "\nMaths-Biology\nPure Science\nComputer Science\nComputer Application\nBusiness Maths\nCommerce\nArts"
+   "label": "12th Stream / Subject",
+   "options": "\nBiology\nComputer Science\nPure Science\nBusiness Maths\nComputer Application\nStatistics\nHistory\nPolitical Science"
   },
   {
    "fieldname": "hsc_year",
@@ -288,6 +301,35 @@
    "label": "Degrees",
    "options": "BB HR Job Enquiry Degree",
    "description": "One row per degree, with its status and year of passing."
+  },
+  {
+   "fieldname": "college_timing_section",
+   "fieldtype": "Section Break",
+   "label": "College Timing (Currently Studying)",
+   "description": "Filled by currently studying college students so HR can check tuition timing suitability."
+  },
+  {
+   "fieldname": "college_start_time",
+   "fieldtype": "Time",
+   "label": "College Start Time",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "college_end_time",
+   "fieldtype": "Time",
+   "label": "College End Time",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_timing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reach_home_time",
+   "fieldtype": "Time",
+   "label": "Reaching Home Time",
+   "in_standard_filter": 1,
+   "description": "Expected time the candidate reaches home after college."
   },
   {
    "fieldname": "office_section",

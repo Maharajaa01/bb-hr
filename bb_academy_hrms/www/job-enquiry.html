@@ -152,10 +152,17 @@
           <div class="bb-q" data-level="12th">
             <button type="button" class="bb-q-head" aria-pressed="false">12th <span class="tick">✓</span></button>
             <div class="bb-q-body">
-              <div class="bb-q-sub">{{ _("12th (HSC) Stream / Group") }}</div>
-              <div class="bb-chips" data-q="stream" data-label="{{ _('Stream / Group') }}" role="radiogroup" aria-label="{{ _('12th Stream') }}">
-                {% for g in hsc_streams %}<span class="bb-chip" role="radio" data-value="{{ g }}">{{ g }}</span>{% endfor %}
+              <div class="bb-q-sub">{{ _("12th (HSC) Group") }}</div>
+              <div class="bb-chips" data-q="hsc_group" data-label="{{ _('Group') }}" role="radiogroup" aria-label="{{ _('12th Group') }}">
+                {% for g in hsc_groups %}<span class="bb-chip" role="radio" data-value="{{ g }}">{{ g }}</span>{% endfor %}
               </div>
+              <div class="bb-q-sub">{{ _("Stream / Subject") }}</div>
+              <div class="bb-chips" data-q="stream" data-label="{{ _('Stream / Subject') }}" role="radiogroup" aria-label="{{ _('12th Stream') }}" hidden>
+                {% for grp, items in hsc_groups.items() %}
+                  {% for s in items %}<span class="bb-chip" role="radio" data-value="{{ s }}" data-group="{{ grp }}" hidden>{{ s }}</span>{% endfor %}
+                {% endfor %}
+              </div>
+              <div class="bb-hint" id="hsc-stream-hint">{{ _("Choose Science or Commerce Group above first.") }}</div>
               {{ medium() }}
               <div class="bb-q-arrow">↓</div>
               {{ year_select(_("12th Year of Passing")) }}
@@ -194,6 +201,26 @@
           </div>
         </div>
         <div class="bb-alert err" id="bb-q-error" role="alert" hidden></div>
+        <div class="bb-sub bb-timing-box" id="bb-college-timing" hidden>
+          <div class="bb-timing-head">
+            <div class="bb-sub-title" style="margin:0;color:var(--navy)">{{ _("College Timing (Currently Studying)") }} <span class="req">*</span></div>
+            <div class="bb-hint">{{ _("Please enter your college timings and when you reach home so we can check if you match our tuition timings.") }}</div>
+          </div>
+          <div class="bb-timing-grid">
+            <div class="bb-row">
+              <label class="bb-label" for="f-college-start"><span>{{ _("College Start Time") }}<span class="req">*</span></span></label>
+              <input class="bb-input" id="f-college-start" name="college_start_time" type="time" />
+            </div>
+            <div class="bb-row">
+              <label class="bb-label" for="f-college-end"><span>{{ _("College End Time") }}<span class="req">*</span></span></label>
+              <input class="bb-input" id="f-college-end" name="college_end_time" type="time" />
+            </div>
+            <div class="bb-row">
+              <label class="bb-label" for="f-reach-home"><span>{{ _("When will you reach home?") }}<span class="req">*</span></span></label>
+              <input class="bb-input" id="f-reach-home" name="reach_home_time" type="time" />
+            </div>
+          </div>
+        </div>
         <template id="bb-deg-years"><option value="">{{ _("Year of Passing") }}</option>{% for y in degree_years %}<option>{{ y }}</option>{% endfor %}</template>
       </section>
 
@@ -281,9 +308,14 @@
         const r = { course: c, el, statusEl, year, name: el.children[0] };
         r.status = radioGroup(statusEl, (v) => {
           year.options[0].textContent = v && v !== "Completed" ? T.deg_expected : T.deg_year;
-          if (!q.missing().length) { card.classList.remove("bb-q-incomplete"); qErr.hidden = true; }
+          clearFieldError(statusEl);
+          refreshIncomplete();
+          syncCollegeTiming();
         });
-        year.addEventListener("change", () => { year.classList.remove("bb-invalid"); if (!q.missing().length) qErr.hidden = true; });
+        year.addEventListener("change", () => {
+          clearFieldError(year);
+          refreshIncomplete();
+        });
         r.name.textContent = rowName(c);
         statusEl.setAttribute("aria-label", `${rowName(c)} ${T.deg_status}`);
         year.setAttribute("aria-label", `${rowName(c)} ${T.deg_year}`);
@@ -293,10 +325,66 @@
       picked.forEach((c) => rowBox.appendChild(rows.get(c).el));
       const hint = $(".bb-hint", rowBox);
       if (hint) hint.hidden = picked.length > 0;
+      syncCollegeTiming();
+    };
+    const showFieldError = (el, msg) => {
+      markInvalid(el);
+      let err = el.nextElementSibling;
+      if (!err || !err.classList.contains("bb-q-field-err")) {
+        err = document.createElement("div");
+        err.className = "bb-q-field-err";
+        err.setAttribute("role", "alert");
+        el.insertAdjacentElement("afterend", err);
+      }
+      err.textContent = msg;
+      err.hidden = false;
+    };
+    const clearFieldError = (el) => {
+      el.classList.remove("bb-invalid");
+      const err = el.nextElementSibling;
+      if (err && err.classList.contains("bb-q-field-err")) err.remove();
+    };
+    const clearCardErrors = () => {
+      card.classList.remove("bb-q-incomplete");
+      $$(".bb-q-field-err", card).forEach((el) => el.remove());
+      $$(".bb-invalid", card).forEach((el) => el.classList.remove("bb-invalid"));
+      const banner = $(".bb-q-alert", card);
+      if (banner) banner.hidden = true;
+    };
+    const showCardErrors = (gaps, bannerMsg) => {
+      clearCardErrors();
+      gaps.forEach((g) => showFieldError(g.el, g.msg));
+      let banner = $(".bb-q-alert", card);
+      if (!banner) {
+        banner = document.createElement("div");
+        banner.className = "bb-q-alert";
+        banner.setAttribute("role", "alert");
+        $(".bb-q-body", card).prepend(banner);
+      }
+      banner.textContent = bannerMsg;
+      banner.hidden = false;
+      void card.offsetWidth;
+      card.classList.add("bb-q-incomplete");
+    };
+    const refreshIncomplete = () => {
+      if (!card.classList.contains("bb-q-incomplete")) return;
+      const left = q.missing();
+      const leftEls = new Set(left.map((m) => m.el));
+      $$(".bb-q-field-err", card).forEach((err) => {
+        if (!leftEls.has(err.previousElementSibling)) err.remove();
+      });
+      if (!left.length) {
+        clearCardErrors();
+        qErr.hidden = true;
+      } else if (!qErr.hidden) {
+        qErr.textContent = T.q_first.replace("{0}", q.level) + "\n" + left.map((g) => "• " + g.label).join("\n");
+      }
     };
     const q = {
       level: card.dataset.level, card,
       on: () => card.classList.contains("on"),
+      showErrors: showCardErrors,
+      clearErrors: clearCardErrors,
       value() {
         const v = {};
         Object.entries(groups).forEach(([k, g]) => { v[k] = g.get(); });
@@ -305,22 +393,29 @@
         if (rowBox) v.degrees = [...rows.values()].map((r) => ({ course: r.course, status: r.status.get(), year: r.year.value }));
         return v;
       },
-      // [{el, label}] of what this card still needs.
+      // [{el, label, msg}] of what this card still needs.
       missing() {
         const v = q.value(), out = [];
         $$("[data-q]", card).forEach((el) => {
           const k = el.dataset.q;
           if (k === "other") {
-            if (!el.hidden && !el.value.trim()) out.push({ el, label: `${q.level}: ${el.dataset.label}` });
+            if (!el.hidden && !el.value.trim()) {
+              out.push({ el, label: `${q.level}: ${el.dataset.label}`, msg: T.q_enter.replace("{0}", el.dataset.label) });
+            }
             return;
           }
+          if (el.hidden) return;
           const empty = Array.isArray(v[k]) ? !v[k].length : !v[k];
-          if (empty) out.push({ el, label: `${q.level}: ${el.dataset.label}` });
+          if (empty) {
+            out.push({ el, label: `${q.level}: ${el.dataset.label}`, msg: T.q_select.replace("{0}", el.dataset.label) });
+          }
         });
         rows.forEach((r) => {
           const n = q.level.includes("B.Ed") ? rowName(r.course) : `${q.level} ${rowName(r.course)}`;
-          if (!r.status.get()) out.push({ el: r.statusEl, label: `${n}: ${T.deg_status}` });
-          if (!r.year.value) out.push({ el: r.year, label: `${n}: ${T.deg_year}` });
+          const st = r.status.get();
+          const yrLabel = st && st !== "Completed" ? T.deg_expected : T.deg_year;
+          if (!st) out.push({ el: r.statusEl, label: `${n}: ${T.deg_status}`, msg: T.q_select.replace("{0}", T.deg_status) });
+          if (!r.year.value) out.push({ el: r.year, label: `${n}: ${T.deg_year}`, msg: T.q_select.replace("{0}", yrLabel) });
         });
         return out;
       },
@@ -329,7 +424,8 @@
       card.classList.toggle("on", on);
       head.setAttribute("aria-pressed", on ? "true" : "false");
       $("#quals").classList.remove("bb-invalid");
-      if (!on) card.classList.remove("bb-q-incomplete");
+      if (!on) { clearCardErrors(); if (!quals.some((o) => o.card.classList.contains("bb-q-incomplete"))) qErr.hidden = true; }
+      syncCollegeTiming();
     };
     // Opening this card is refused while another ticked card is unfinished.
     const mayOpen = () => {
@@ -337,8 +433,7 @@
       const open = quals.find((o) => o !== q && o.on() && o.missing().length);
       if (!open) { qErr.hidden = true; return true; }
       const gaps = open.missing();
-      gaps.forEach((g) => markInvalid(g.el));
-      open.card.classList.remove("bb-q-incomplete"); void open.card.offsetWidth; open.card.classList.add("bb-q-incomplete");
+      open.showErrors(gaps, T.q_card_first.replace("{0}", open.level));
       qErr.textContent = T.q_first.replace("{0}", open.level) + "\n" + gaps.map((g) => "• " + g.label).join("\n");
       qErr.hidden = false;
       open.card.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -349,25 +444,90 @@
       const make = g.getAttribute("role") === "group" ? checkGroup : radioGroup;
       groups[g.dataset.q] = make(g, (v) => {
         setOn(true);
+        if (g.dataset.q === "hsc_group") {
+          const streamEl = $("[data-q=stream]", card);
+          const streamHint = $("#hsc-stream-hint", card);
+          if (streamEl) {
+            streamEl.hidden = !v;
+            if (streamHint) streamHint.hidden = !!v;
+            $$("[role=radio]", streamEl).forEach((chip) => {
+              const show = chip.dataset.group === v;
+              chip.hidden = !show;
+              if (!show && chip.getAttribute("aria-checked") === "true") chip.setAttribute("aria-checked", "false");
+            });
+            clearFieldError(streamEl);
+          }
+        }
         if (g.dataset.q === "course" && other) {
           const show = v.includes("Other");
           other.hidden = !show;
+          if (!show) clearFieldError(other);
           if (show && !other.value) other.focus();
         }
         if (g.dataset.q === "course") syncRows(v);
-        if (!q.missing().length) { card.classList.remove("bb-q-incomplete"); qErr.hidden = true; }
+        clearFieldError(g);
+        refreshIncomplete();
       }, mayOpen);
     });
     $$("select[data-q]", card).forEach((el) => {
       el.addEventListener("mousedown", (e) => { if (!mayOpen()) e.preventDefault(); });
-      el.addEventListener("change", () => { if (el.value) setOn(true); if (!q.missing().length) qErr.hidden = true; });
+      el.addEventListener("change", () => {
+        if (el.value) { setOn(true); clearFieldError(el); }
+        refreshIncomplete();
+      });
     });
     if (other) other.addEventListener("input", () => {
       const r = rows.get("Other");
       if (r) r.name.textContent = rowName("Other");
-      if (!q.missing().length) qErr.hidden = true;
+      if (other.value.trim()) clearFieldError(other);
+      refreshIncomplete();
     });
     return q;
+  });
+
+  const timingBox = $("#bb-college-timing");
+  const timingInputs = {
+    start: $("#f-college-start"),
+    end: $("#f-college-end"),
+    home: $("#f-reach-home"),
+  };
+  const hasStudyingDegree = () => quals.some((q) => {
+    if (!q.on() || !$(".bb-deg-rows", q.card)) return false;
+    return (q.value().degrees || []).some((d) => d.status && d.status !== "Completed");
+  });
+  const setTimingErr = (el, msg) => {
+    markInvalid(el);
+    let err = el.nextElementSibling;
+    if (!err || !err.classList.contains("bb-q-field-err")) {
+      err = document.createElement("div");
+      err.className = "bb-q-field-err";
+      err.setAttribute("role", "alert");
+      el.insertAdjacentElement("afterend", err);
+    }
+    err.textContent = msg;
+    err.hidden = false;
+  };
+  const clearTimingErr = (el) => {
+    el.classList.remove("bb-invalid");
+    const err = el.nextElementSibling;
+    if (err && err.classList.contains("bb-q-field-err")) err.remove();
+  };
+  const clearAllTimingErrs = () => {
+    timingBox.classList.remove("bb-timing-invalid");
+    Object.values(timingInputs).forEach(clearTimingErr);
+  };
+  function syncCollegeTiming() {
+    const show = hasStudyingDegree();
+    timingBox.hidden = !show;
+    if (!show) clearAllTimingErrs();
+  }
+  Object.values(timingInputs).forEach((el) => {
+    const onEdit = () => {
+      clearTimingErr(el);
+      if (!$$(".bb-q-field-err", timingBox).length) timingBox.classList.remove("bb-timing-invalid");
+    };
+    el.addEventListener("input", onEdit);
+    el.addEventListener("change", onEdit);
   });
 
   fileLabel($("#f-resume"), $("#f-resume-name"));
@@ -392,7 +552,30 @@
     if (ref.get() === "BB Academy Employee") need($("#g-emp"), !!empStatus.get(), T.f.emp_status);
     const picked = quals.filter((q) => q.on());
     need($("#quals"), picked.length > 0, T.f.quals);
-    picked.forEach((q) => q.missing().forEach((m) => need(m.el, false, m.label)));
+    picked.forEach((q) => {
+      const gaps = q.missing();
+      if (gaps.length) {
+        q.showErrors(gaps, T.q_card_err.replace("{0}", q.level));
+        gaps.forEach((m) => bad.push({ el: m.el, label: m.label }));
+      } else {
+        q.clearErrors();
+      }
+    });
+    if (hasStudyingDegree()) {
+      clearAllTimingErrs();
+      const s = timingInputs.start.value, en = timingInputs.end.value, h = timingInputs.home.value;
+      const tBad = [];
+      if (!s) { setTimingErr(timingInputs.start, T.q_enter.replace("{0}", T.f.college_start)); tBad.push({ el: timingInputs.start, label: T.f.college_start }); }
+      if (!en) { setTimingErr(timingInputs.end, T.q_enter.replace("{0}", T.f.college_end)); tBad.push({ el: timingInputs.end, label: T.f.college_end }); }
+      else if (s && en <= s) { setTimingErr(timingInputs.end, T.t_end_after); tBad.push({ el: timingInputs.end, label: T.t_end_after_full }); }
+      if (!h) { setTimingErr(timingInputs.home, T.q_enter.replace("{0}", T.f.reach_home)); tBad.push({ el: timingInputs.home, label: T.f.reach_home }); }
+      else if (en && h < en) { setTimingErr(timingInputs.home, T.t_home_after); tBad.push({ el: timingInputs.home, label: T.t_home_after_full }); }
+      if (tBad.length) {
+        void timingBox.offsetWidth;
+        timingBox.classList.add("bb-timing-invalid");
+        tBad.forEach((x) => bad.push(x));
+      }
+    }
     return bad;
   }
 
@@ -402,6 +585,8 @@
     const bad = validate();
     if (bad.length) {
       showError(errBox, T.fix + "\n" + bad.map((b) => "• " + b.label).join("\n"));
+      const qCard = bad[0].el.closest(".bb-q") || bad[0].el.closest("#bb-college-timing");
+      if (qCard) qCard.scrollIntoView({ behavior: "smooth", block: "center" });
       if (bad[0].el.focus) bad[0].el.focus({ preventScroll: true });
       return;
     }
@@ -420,6 +605,11 @@
       referral_detail: ref.get() === "BB Academy Employee" ? empStatus.get()
         : sub && $("[data-ref=detail]", sub) ? $("[data-ref=detail]", sub).value.trim() : "",
       qualifications: Object.fromEntries(quals.filter((q) => q.on()).map((q) => [q.level, q.value()])),
+      ...(hasStudyingDegree() ? {
+        college_start_time: timingInputs.start.value,
+        college_end_time: timingInputs.end.value,
+        reach_home_time: timingInputs.home.value,
+      } : {}),
     };
     const fd = new FormData();
     fd.append("data", JSON.stringify(data));
