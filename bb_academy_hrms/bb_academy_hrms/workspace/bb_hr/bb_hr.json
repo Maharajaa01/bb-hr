@@ -1,0 +1,215 @@
+{
+ "charts": [
+  {
+   "chart_name": "BB HR Attendance (30 Days)",
+   "label": "BB HR Attendance (30 Days)"
+  },
+  {
+   "chart_name": "BB HR Department Presence Today",
+   "label": "BB HR Department Presence Today"
+  }
+ ],
+ "content": "[{\"id\": \"b1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>APP</b></span>\", \"col\": 12}}, {\"id\": \"b2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open BB HR App\", \"col\": 3}}, {\"id\": \"b3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"b4\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>TODAY</b></span>\", \"col\": 12}}, {\"id\": \"b5\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"BB HR Present Today\", \"col\": 4}}, {\"id\": \"b6\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"BB HR In Now\", \"col\": 4}}, {\"id\": \"b7\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"BB HR Not Marked Today\", \"col\": 4}}, {\"id\": \"b8\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"BB HR Late Today\", \"col\": 4}}, {\"id\": \"b9\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"BB HR On Leave Today\", \"col\": 4}}, {\"id\": \"b10\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"BB HR Staff Without Login\", \"col\": 4}}, {\"id\": \"b11\", \"type\": \"chart\", \"data\": {\"chart_name\": \"BB HR Attendance (30 Days)\", \"col\": 12}}, {\"id\": \"b12\", \"type\": \"chart\", \"data\": {\"chart_name\": \"BB HR Department Presence Today\", \"col\": 12}}, {\"id\": \"b13\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"b14\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>ATTENDANCE</b></span>\", \"col\": 12}}, {\"id\": \"b15\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Attendance\", \"col\": 3}}, {\"id\": \"b16\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Employee Checkin\", \"col\": 3}}, {\"id\": \"b17\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Leave Application\", \"col\": 3}}, {\"id\": \"b18\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Permission Request\", \"col\": 3}}, {\"id\": \"b19\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"No Class\", \"col\": 3}}, {\"id\": \"b20\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Session Holiday\", \"col\": 3}}, {\"id\": \"b21\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"b22\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>STAFF AND PAYROLL</b></span>\", \"col\": 12}}, {\"id\": \"b23\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Employee\", \"col\": 3}}, {\"id\": \"b24\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Salary Slip\", \"col\": 3}}, {\"id\": \"b25\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payroll Entry\", \"col\": 3}}, {\"id\": \"b26\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kit Dues\", \"col\": 3}}, {\"id\": \"b27\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"b28\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>RECRUITMENT</b></span>\", \"col\": 12}}, {\"id\": \"b29\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Job Enquiry\", \"col\": 3}}, {\"id\": \"b30\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Job Registration\", \"col\": 3}}, {\"id\": \"b31\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Job Applicant\", \"col\": 3}}, {\"id\": \"b32\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Job Offer\", \"col\": 3}}, {\"id\": \"b33\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"b34\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>SETTINGS</b></span>\", \"col\": 12}}, {\"id\": \"b35\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"BB HR Settings\", \"col\": 3}}, {\"id\": \"b36\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Biometric Device\", \"col\": 3}}, {\"id\": \"b37\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Face Profile\", \"col\": 3}}]",
+ "creation": "2026-12-25 12:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "users",
+ "idx": 0,
+ "indicator_color": "",
+ "is_hidden": 0,
+ "label": "BB HR",
+ "links": [],
+ "modified": "2026-12-25 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB_Academy_HRMS",
+ "name": "BB HR",
+ "number_cards": [
+  {
+   "label": "BB HR Present Today",
+   "number_card_name": "BB HR Present Today"
+  },
+  {
+   "label": "BB HR In Now",
+   "number_card_name": "BB HR In Now"
+  },
+  {
+   "label": "BB HR Not Marked Today",
+   "number_card_name": "BB HR Not Marked Today"
+  },
+  {
+   "label": "BB HR Late Today",
+   "number_card_name": "BB HR Late Today"
+  },
+  {
+   "label": "BB HR On Leave Today",
+   "number_card_name": "BB HR On Leave Today"
+  },
+  {
+   "label": "BB HR Staff Without Login",
+   "number_card_name": "BB HR Staff Without Login"
+  }
+ ],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "HR Manager"
+  },
+  {
+   "role": "HR User"
+  }
+ ],
+ "sequence_id": 38.0,
+ "shortcuts": [
+  {
+   "label": "Open BB HR App",
+   "type": "URL",
+   "color": "Blue",
+   "doc_view": "",
+   "url": "/bbhr"
+  },
+  {
+   "label": "Attendance",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Attendance",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Employee Checkin",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Employee Checkin",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Leave Application",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Leave Application",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Permission Request",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "BB HR Permission Request",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "No Class",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "BB HR No Class",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Session Holiday",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "BB HR Session Holiday",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Employee",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Employee",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Salary Slip",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Salary Slip",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Payroll Entry",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Payroll Entry",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Kit Dues",
+   "type": "Report",
+   "color": "Grey",
+   "doc_view": "",
+   "link_to": "BB HR Kit Dues"
+  },
+  {
+   "label": "Job Enquiry",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "BB HR Job Enquiry",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Job Registration",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "BB HR Job Registration",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Job Applicant",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Job Applicant",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Job Offer",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "Job Offer",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "BB HR Settings",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "",
+   "link_to": "BB HR Settings"
+  },
+  {
+   "label": "Biometric Device",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "BB HR Biometric Device",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Face Profile",
+   "type": "DocType",
+   "color": "Grey",
+   "doc_view": "List",
+   "link_to": "BB HR Face Profile",
+   "stats_filter": "[]"
+  }
+ ],
+ "title": "BB HR"
+}

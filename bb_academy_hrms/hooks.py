@@ -316,3 +316,16 @@ scheduler_events = {
 	"hourly": ["bb_academy_hrms.integrations.zkteco_push.sync_employees_to_devices"],
 	"daily": ["bb_academy_hrms.utils.penalties.daily_mark_absences"],
 }
+
+# Tile on the apps screen
+add_to_apps_screen = [
+	{
+		"name": "bb_academy_hrms",
+		"logo": "/assets/bb_academy_hrms/bbhr/icons/icon-192.png",
+		"title": "BB HR",
+		"route": "/bbhr",
+		"desk_route": "/desk/bb-hr",
+		"has_permission": "bb_academy_hrms.utils.permissions.check_app_permission",
+		"sequence_id": 0.2,
+	}
+]

@@ -226,4 +226,14 @@ def checkin_query(user=None, doctype=None):
 def private_attendance_has_permission(doc, ptype=None, user=None, debug=False):
 	if doc.get("employee") and doc.employee in hidden_employees(user):
 		return False
-	return None
+	return True
+
+
+def check_app_permission():
+	"""Shows the BB HR tile on the apps screen only to HR and linked employees."""
+	user = frappe.session.user
+	if user == "Guest":
+		return False
+	return bool({"HR User", "HR Manager", "System Manager"} & set(frappe.get_roles())) or bool(
+		get_employee_for_user(user)
+	)

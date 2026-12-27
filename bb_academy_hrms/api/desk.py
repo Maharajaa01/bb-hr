@@ -168,7 +168,7 @@ def hr_attendance_trend(days=30):
 	rows = frappe.get_all(
 		"Attendance",
 		filters=filters,
-		fields=["attendance_date", "status", "count(name) as n"],
+		fields=["attendance_date", "status", {"COUNT": "name", "as": "n"}],
 		group_by="attendance_date, status",
 		ignore_permissions=True,
 	)

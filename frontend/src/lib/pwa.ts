@@ -11,6 +11,7 @@ import { ref } from "vue"
 
 export const updateReady = ref(false)
 export const canInstall = ref(false)
+let updateRequested = false
 let waiting: ServiceWorker | null = null
 let deferredPrompt: (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }) | null = null
 
@@ -43,16 +44,20 @@ export function registerServiceWorker(): void {
 			console.warn("BB HR: service worker registration failed", e)
 		}
 	})
+	// Only after "Update" is tapped: the very first install fires this too, and reloading then
+	// would restart the app a second after it opened.
 	let reloading = false
 	navigator.serviceWorker.addEventListener("controllerchange", () => {
-		if (reloading) return
+		if (!updateRequested || reloading) return
 		reloading = true
 		window.location.reload()
 	})
 }
 
 export function applyUpdate(): void {
-	waiting?.postMessage({ type: "SKIP_WAITING" })
+	updateRequested = true
+	if (waiting) waiting.postMessage({ type: "SKIP_WAITING" })
+	else window.location.reload()
 }
 
 window.addEventListener("beforeinstallprompt", (e) => {

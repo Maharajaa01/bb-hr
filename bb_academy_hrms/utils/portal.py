@@ -9,7 +9,7 @@ workspace.
 from urllib.parse import quote
 
 import frappe
-from frappe.desk.desktop import get_workspace_sidebar_items
+from frappe.desk.desktop import get_workspaces
 
 CACHE_KEY = "bb_portal_app_links"
 CACHE_TTL = 300  # seconds
@@ -41,7 +41,7 @@ def _build_app_links():
 
 	# Workspaces the user may open, already in sidebar order (sequence_id).
 	by_app = {}
-	for page in get_workspace_sidebar_items().get("pages", []):
+	for page in get_workspaces().get("pages", []):
 		if page.get("is_hidden") or page.get("parent_page") or not page.get("public"):
 			continue
 		app = module_app.get(page.get("module"))

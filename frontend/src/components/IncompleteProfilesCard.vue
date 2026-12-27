@@ -6,6 +6,7 @@ import { call } from "@/api/client"
 import type { IncompleteProfiles } from "@/api/types"
 import Avatar from "@/components/ui/Avatar.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
+import ErrorState from "@/components/ui/ErrorState.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
 import { useResource } from "@/composables/useResource"
 import { titleCase } from "@/lib/format"
@@ -14,7 +15,7 @@ import { useSession } from "@/stores/session"
 /** Home screen card for HR / the MD: staff whose details are not fully collected yet.
  * Someone leaves the list as soon as every detail is filled in on their Employee record. */
 const session = useSession()
-const { data, loading } = useResource((signal) => call<IncompleteProfiles>("checkin_report.get_incomplete_profiles", {}, { signal }))
+const { data, error, loading, reload } = useResource((signal) => call<IncompleteProfiles>("checkin_report.get_incomplete_profiles", {}, { signal }))
 /** `full`: shown on its own page, list always open. Otherwise the summary card on Home links to that page. */
 const props = defineProps<{ full?: boolean }>()
 
@@ -24,6 +25,7 @@ const percent = computed(() => (data.value?.total ? Math.round((data.value.compl
 
 <template>
 	<Skeleton v-if="loading && !data" card :lines="3" />
+	<ErrorState v-else-if="error && !data && props.full" :error="error" @retry="reload" />
 	<section v-else-if="data && people.length" class="overflow-hidden rounded-2xl border border-ink-200/90 bg-white shadow-card">
 		<div class="flex items-start gap-3 px-4 pb-3 pt-4 sm:px-5">
 			<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning-deep">
