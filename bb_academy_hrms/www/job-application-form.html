@@ -65,7 +65,15 @@
             {%- set fid = "f-" ~ f.fieldname -%}
             <div class="bb-row{% if f.fieldtype in ('Small Text', 'Text') %} wide{% endif %}">
               <label class="bb-label" for="{{ fid }}">{{ f.label|e }}{% if f.reqd %}<span class="req">*</span>{% endif %}</label>
-              {% if f.fieldtype == "Select" %}
+              {% if f.fieldname == "bbhr_languages_known" and languages is defined %}
+              <div class="bb-multi" id="bb-langs">
+                <input type="hidden" id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.reqd %}required{% endif %} />
+                <div class="bb-multi-box">
+                  <input type="text" class="bb-multi-search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="bb-langs-list" aria-label="{{ _('Search and select languages') }}" placeholder="{{ _('Search and select languages') }}" />
+                </div>
+                <div class="bb-multi-list" id="bb-langs-list" role="listbox" aria-multiselectable="true" hidden></div>
+              </div>
+              {% elif f.fieldtype == "Select" %}
               <select class="bb-select" id="{{ fid }}" name="{{ f.fieldname }}" {% if f.reqd %}required{% endif %}>
                 <option value="">{{ _("Select") }}</option>
                 {% for o in f.options %}<option value="{{ o|e }}" {% if o == f.value %}selected{% endif %}>{{ (_("Single") if o == "Unmarried" else _(o))|e }}</option>{% endfor %}
@@ -76,6 +84,8 @@
               <input class="bb-input" type="date" id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.fieldname == "bbhr_date_of_birth" %}data-dob{% endif %} {% if f.reqd %}required{% endif %} />
               {% elif f.fieldtype == "Percent" %}
               <input class="bb-input" type="number" inputmode="decimal" min="0" max="100" step="0.01" data-pct id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.read_only %}readonly tabindex="-1" placeholder="{{ _('Calculated from marks') }}"{% endif %} {% if f.reqd %}required{% endif %} />
+              {% elif f.fieldtype == "Float" %}
+              <input class="bb-input" type="number" inputmode="decimal" min="0" max="10" step="0.01" data-cgpa id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.reqd %}required{% endif %} />
               {% elif f.fieldtype == "Int" %}
               <input class="bb-input" type="number" inputmode="numeric" min="0" step="1" id="{{ fid }}" name="{{ f.fieldname }}" value="{{ f.value|e }}" {% if f.reqd %}required{% endif %} />
               {% elif f.fieldname in ("phone_number", "bbhr_contact_no_2") %}
@@ -93,6 +103,46 @@
             {% endif %}
             {% endfor %}
           </div>
+          {% if s.experience %}
+          <div id="bb-exp" hidden>
+            <div id="bb-exp-rows"></div>
+            <button type="button" class="bb-exp-add" id="bb-exp-add">+ {{ _("Add another experience") }}</button>
+          </div>
+          <template id="bb-exp-tpl">
+            <div class="bb-exp-row">
+              <div class="bb-exp-head"><span class="bb-exp-title"></span><button type="button" class="bb-exp-remove">{{ _("Remove") }}</button></div>
+              <div class="bb-row">
+                <span class="bb-label">{{ _("Did you work as a teacher?") }}<span class="req">*</span></span>
+                <div class="bb-chips" data-exp="work_type" role="radiogroup" aria-label="{{ _('Did you work as a teacher?') }}">
+                  <span class="bb-chip" role="radio" data-value="Teaching">{{ _("Yes, Teacher") }}</span>
+                  <span class="bb-chip" role="radio" data-value="Non-Teaching">{{ _("No, Other Job") }}</span>
+                </div>
+              </div>
+              <div class="bb-grid two bb-exp-more" hidden>
+                {% for name, label, reqd, hint in [
+                  ("organization", _("Company Name"), 1, ""),
+                  ("job_role", _("Job Role"), 1, ""),
+                  ("years", _("Years of Experience"), 1, _("e.g. 2 years")),
+                  ("salary", _("Salary"), 0, ""),
+                ] %}
+                <label class="bb-row"><span class="bb-label"><span><span data-exp-label="{{ name }}">{{ label }}</span>{% if reqd %}<span class="req">*</span>{% endif %}</span></span>
+                  <input class="bb-input" data-exp="{{ name }}" maxlength="140" placeholder="{{ hint }}" {% if reqd %}data-exp-reqd{% endif %} /></label>
+                {% endfor %}
+                <div class="bb-row wide">
+                  <span class="bb-label"><span>{{ _("Are you currently working here?") }}<span class="req">*</span></span></span>
+                  <div class="bb-chips" data-exp="currently_working" role="radiogroup" aria-label="{{ _('Are you currently working here?') }}">
+                    <span class="bb-chip" role="radio" data-value="Yes">{{ _("Yes") }}</span>
+                    <span class="bb-chip" role="radio" data-value="No">{{ _("No") }}</span>
+                  </div>
+                </div>
+                {% for name, label in [("start_time", _("Start Time")), ("end_time", _("End Time"))] %}
+                <label class="bb-row bb-exp-time" hidden><span class="bb-label"><span><span data-exp-label="{{ name }}">{{ label }}</span><span class="req">*</span></span></span>
+                  <input class="bb-input" type="time" data-exp="{{ name }}" data-exp-time /></label>
+                {% endfor %}
+              </div>
+            </div>
+          </template>
+          {% endif %}
         {% if s.folded %}</details>{% else %}</div>{% endif %}
       </section>
       {% endfor %}
@@ -146,7 +196,7 @@
 <script src="/assets/bb_academy_hrms/js/bb_job_forms.js?v={{ asset_version }}"></script>
 <script>
 (() => {
-  const { $, $$, post, showError, markInvalid, fileLabel } = window.bbForms;
+  const { $, $$, radioGroup, post, showError, markInvalid, fileLabel } = window.bbForms;
   const form = $("#bb-application"), errBox = $("#bb-error");
   const KEY = {{ key | tojson }};
   const T = {{ {"fix": _("Please fill or correct these fields:"), "phone_hint": _("enter a valid 10-digit number"), "pct_hint": _("enter a value from 0 to 100"), "date_hint": _("check the date"), "decl": _("Please tick the declaration."), "too_big": _("Files must be 5 MB or smaller.")} | tojson }};
@@ -186,6 +236,124 @@
     outOf.addEventListener("input", calc);
   }
 
+  // College Timing: only while still studying, and asked after the Current Year / Status it depends on.
+  for (const p of ["bbhr_ug", "bbhr_pg", "bbhr_bed", "bbhr_med"]) {
+    const timing = $(`#f-${p}_timing`), year = $(`#f-${p}_year`);
+    if (!timing || !year) continue;
+    const row = timing.closest(".bb-row");
+    year.closest(".bb-row").after(row);
+    const sync = () => {
+      row.style.display = year.value !== "Completed" && (year.value || timing.value.trim()) ? "" : "none";
+    };
+    year.addEventListener("change", sync);
+    sync();
+  }
+
+  // Languages Known: type to search, tap to select. The hidden input holds "Tamil, English".
+  const langs = $("#bb-langs");
+  if (langs) {
+    const ALL = {{ (languages if languages is defined else []) | tojson }};
+    const store = $("input[type=hidden]", langs), box = $(".bb-multi-box", langs), search = $(".bb-multi-search", langs), list = $(".bb-multi-list", langs);
+    let picked = store.value.split(",").map((v) => v.trim()).filter(Boolean), active = 0;
+    const matches = () => {
+      const q = search.value.trim().toLowerCase();
+      return ALL.filter((l) => l.toLowerCase().includes(q)).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q));
+    };
+    const open = (on) => { list.hidden = !on; search.setAttribute("aria-expanded", on ? "true" : "false"); };
+    const drawList = () => {
+      const found = matches();
+      active = Math.max(0, Math.min(active, found.length - 1));
+      list.textContent = "";
+      found.forEach((l, i) => {
+        const o = document.createElement("div");
+        o.className = "bb-multi-opt" + (i === active ? " active" : "");
+        o.setAttribute("role", "option");
+        o.setAttribute("aria-selected", picked.includes(l) ? "true" : "false");
+        o.dataset.value = l; o.textContent = l;
+        list.appendChild(o);
+      });
+      if (!found.length) {
+        const none = document.createElement("div");
+        none.className = "bb-multi-none"; none.textContent = {{ _("No language found") | tojson }};
+        list.appendChild(none);
+      }
+      const on = $(".active", list);
+      if (on && !list.hidden) on.scrollIntoView({ block: "nearest" });
+    };
+    const drawTags = () => {
+      store.value = picked.join(", ");
+      $$(".bb-multi-tag", box).forEach((t) => t.remove());
+      picked.forEach((l) => {
+        const t = document.createElement("span"), x = document.createElement("button");
+        t.className = "bb-multi-tag"; t.textContent = l;
+        x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", `{{ _("Remove") }} ${l}`);
+        x.addEventListener("click", (e) => { e.stopPropagation(); toggle(l); });
+        t.appendChild(x); box.insertBefore(t, search);
+      });
+      if (picked.length) box.classList.remove("bb-invalid");
+    };
+    const toggle = (l) => {
+      picked = picked.includes(l) ? picked.filter((v) => v !== l) : [...picked, l];
+      search.value = "";
+      drawTags(); drawList();
+    };
+    box.addEventListener("click", () => search.focus());
+    search.addEventListener("focus", () => { open(true); drawList(); });
+    search.addEventListener("input", () => { active = 0; open(true); drawList(); });
+    search.addEventListener("blur", () => { search.value = ""; open(false); });
+    list.addEventListener("mousedown", (e) => e.preventDefault()); // keep the search box focused
+    list.addEventListener("click", (e) => { const o = e.target.closest(".bb-multi-opt"); if (o) toggle(o.dataset.value); });
+    search.addEventListener("keydown", (e) => {
+      const found = matches();
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); active += e.key === "ArrowDown" ? 1 : -1; open(true); drawList(); }
+      else if (e.key === "Enter") { e.preventDefault(); if (!list.hidden && found[active]) toggle(found[active]); }
+      else if (e.key === "Escape") open(false);
+      else if (e.key === "Backspace" && !search.value && picked.length) toggle(picked[picked.length - 1]);
+    });
+    drawTags();
+  }
+
+  // Experience: only for experienced candidates, one block per job.
+  const expType = $("#f-bbhr_experience_type"), expBox = $("#bb-exp"), expRows = [];
+  const isExperienced = () => !!expBox && !!expType && expType.value === "Experienced";
+  if (expBox && expType) {
+    const MAX = 10, holder = $("#bb-exp-rows"), addBtn = $("#bb-exp-add");
+    const renumber = () => {
+      expRows.forEach((r, i) => {
+        r.title = `{{ _("Experience") }} ${i + 1}`;
+        $(".bb-exp-title", r.el).textContent = r.title;
+        $(".bb-exp-remove", r.el).hidden = expRows.length === 1;
+      });
+      addBtn.hidden = expRows.length >= MAX;
+    };
+    const addRow = (values) => {
+      const el = $("#bb-exp-tpl").content.firstElementChild.cloneNode(true);
+      const r = { el, chips: $("[data-exp=work_type]", el), inputs: $$("input[data-exp]", el) };
+      const show = (type) => {
+        $(".bb-exp-more", el).hidden = !type;
+        $("[data-exp-label=organization]", el).textContent = type === "Teaching" ? {{ _("School / Institute Name") | tojson }} : {{ _("Company Name") | tojson }};
+      };
+      const showTime = (v) => $$(".bb-exp-time", el).forEach((t) => { t.hidden = v !== "Yes"; });
+      r.type = radioGroup(r.chips, show);
+      r.currentChips = $("[data-exp=currently_working]", el);
+      r.current = radioGroup(r.currentChips, showTime);
+      if (values) {
+        $$("[role=radio]", r.chips).forEach((c) => c.setAttribute("aria-checked", c.dataset.value === values.work_type ? "true" : "false"));
+        r.inputs.forEach((i) => { i.value = values[i.dataset.exp] || ""; });
+        $$("[role=radio]", r.currentChips).forEach((c) => c.setAttribute("aria-checked", c.dataset.value === values.currently_working ? "true" : "false"));
+        show(values.work_type);
+        showTime(values.currently_working);
+      }
+      $(".bb-exp-remove", el).addEventListener("click", () => { expRows.splice(expRows.indexOf(r), 1); el.remove(); renumber(); });
+      expRows.push(r); holder.appendChild(el); renumber();
+    };
+    const syncExp = () => { expBox.hidden = !isExperienced(); if (isExperienced() && !expRows.length) addRow(); };
+    ({{ (experiences if experiences is defined else []) | tojson }}).forEach(addRow);
+    addBtn.addEventListener("click", () => addRow());
+    expType.addEventListener("change", syncExp);
+    syncExp();
+  }
+
   fileLabel($("#f-photo"), $("#f-photo-name"));
   fileLabel($("#f-resume"), $("#f-resume-name"));
 
@@ -206,11 +374,35 @@
       let ok = !el.required || !!v, hint = "";
       if (ok && v && el.dataset.phone !== undefined) { ok = /^[6-9]\d{9}$/.test(v); hint = T.phone_hint; }
       if (ok && v && el.dataset.pct !== undefined) { ok = Number(v) >= 0 && Number(v) <= 100; hint = T.pct_hint; }
+      if (ok && v && el.dataset.cgpa !== undefined) { ok = Number(v) >= 0 && Number(v) <= 10; hint = {{ _("enter a value from 0 to 10") | tojson }}; }
       if (ok && v && el.type === "date" && el.max) { ok = v <= el.max; hint = T.date_hint; }
       if (!ok) {
-        markInvalid(el);
-        bad.push({ el, label: nameOf(el) + (v && hint ? ` (${hint})` : "") });
+        const shown = el.type === "hidden" ? $(".bb-multi-search", el.parentNode) : el;
+        markInvalid(el.type === "hidden" ? shown.parentNode : el);
+        bad.push({ el: shown, label: nameOf(el) + (v && hint ? ` (${hint})` : "") });
         const d = el.closest("details"); if (d) d.open = true;
+      }
+    });
+    if (isExperienced()) expRows.forEach((r) => {
+      if (!r.type.get()) {
+        r.chips.classList.add("bb-invalid");
+        bad.push({ el: $("[role=radio]", r.chips), label: `${r.title}: {{ _("Did you work as a teacher?") }}` });
+        return;
+      }
+      r.inputs.forEach((i) => {
+        const needed = i.dataset.expTime !== undefined ? r.current.get() === "Yes" : i.dataset.expReqd !== undefined;
+        if (!needed || i.value.trim()) return;
+        markInvalid(i);
+        bad.push({ el: i, label: `${r.title}: ${$(`[data-exp-label=${i.dataset.exp}]`, r.el).textContent}` });
+      });
+      if (!r.current.get()) {
+        r.currentChips.classList.add("bb-invalid");
+        bad.push({ el: $("[role=radio]", r.currentChips), label: `${r.title}: {{ _("Are you currently working here?") }}` });
+      }
+      const [start, end] = ["start_time", "end_time"].map((n) => r.inputs.find((i) => i.dataset.exp === n));
+      if (r.current.get() === "Yes" && start.value && start.value === end.value) {
+        markInvalid(end);
+        bad.push({ el: end, label: `${r.title}: {{ _("End Time (cannot be the same as Start Time)") }}` });
       }
     });
     const decl = $("#f-declaration");
@@ -222,6 +414,13 @@
     }
     const data = { declaration: 1 };
     $$("[name]", form).forEach((el) => { data[el.name] = el.value.trim(); });
+    if (isExperienced()) data.experiences = expRows.map((r) => ({
+      work_type: r.type.get(), currently_working: r.current.get(),
+      ...Object.fromEntries(r.inputs.map((i) => [i.dataset.exp, i.dataset.expTime !== undefined && r.current.get() !== "Yes" ? "" : i.value.trim()])),
+    }));
+    for (const p of ["bbhr_ug", "bbhr_pg", "bbhr_bed", "bbhr_med"]) {
+      if (data[`${p}_year`] === "Completed") data[`${p}_timing`] = "";
+    }
     const fd = new FormData();
     fd.append("key", KEY);
     fd.append("data", JSON.stringify(data));

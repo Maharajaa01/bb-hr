@@ -18,6 +18,7 @@ DEMO_PANEL_ROLES = ("Manager", "Senior", "HR")
 def validate(doc, method=None):
 	set_age(doc)
 	set_school_percentages(doc)
+	check_cgpas(doc)
 	apply_selection(doc)
 	set_form_fee(doc)
 	update_stage(doc)
@@ -57,6 +58,12 @@ def set_school_percentages(doc):
 		if mark < 0 or mark > out_of:
 			frappe.throw(_("{0} Mark must be between 0 and the Out Of Marks ({1}).").format(title, out_of))
 		doc.set(f"{prefix}_percentage", flt(mark * 100 / out_of, 2))
+
+
+def check_cgpas(doc):
+	for prefix in ("bbhr_ug", "bbhr_pg", "bbhr_bed", "bbhr_med"):
+		if not 0 <= flt(doc.get(f"{prefix}_cgpa")) <= 10:
+			frappe.throw(_("{0} must be from 0 to 10.").format(_(doc.meta.get_label(f"{prefix}_cgpa"))))
 
 
 def apply_selection(doc):

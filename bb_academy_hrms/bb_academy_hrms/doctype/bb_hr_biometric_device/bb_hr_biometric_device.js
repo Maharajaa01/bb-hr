@@ -53,8 +53,8 @@ function show_command_status(frm) {
 				args: { doctype: "BB HR Device Command", filters: { device: frm.doc.name, status: "Failed" } },
 				callback: (f) => {
 					const failed = f.message || 0;
-					if (waiting) frm.dashboard.set_headline_alert(__("{0} command(s) waiting for the device.", [waiting]), "orange");
-					else if (failed) frm.dashboard.set_headline_alert(__("{0} command(s) failed; see View Commands.", [failed]), "red");
+					if (waiting) frm.set_intro(__("{0} command(s) waiting for the device.", [waiting]), "orange");
+					else if (failed) frm.set_intro(__("{0} command(s) failed; see View Commands.", [failed]), "red");
 				},
 			});
 		},

@@ -67,5 +67,6 @@ def _create_user(doc, email):
 		}
 	)
 	user.append("roles", {"role": "Employee"})
+	user.flags.no_welcome_mail = True  # employee_welcome.py sends BB Academy's own
 	user.insert(ignore_permissions=True)
 	return user.name

@@ -3,7 +3,7 @@
  "autoname": "JENQ-.YYYY.-.#####",
  "naming_rule": "Expression (old style)",
  "creation": "2026-12-22 10:00:00.000000",
- "modified": "2026-12-24 12:25:00.000000",
+ "modified": "2026-12-30 18:50:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "description": "A job enquiry from the public form (/job-enquiry) or a walk-in. Submitting a Job Registration for it creates the Job Applicant.",
@@ -24,6 +24,8 @@
  "module": "BB_Academy_HRMS",
  "name": "BB HR Job Enquiry",
  "field_order": [
+  "candidate_tab",
+  "candidate_section",
   "applicant_name",
   "phone_number",
   "email_id",
@@ -37,25 +39,31 @@
   "column_break_b",
   "address",
   "resume",
-  "referral_section",
-  "referral_source",
-  "referral_platform",
-  "column_break_c",
-  "referral_name",
-  "referral_detail",
+  "education_tab",
   "education_section",
   "qualifications",
+  "sslc_section",
   "sslc_year",
   "sslc_medium",
+  "column_break_sslc",
+  "sslc_mark",
+  "sslc_out_of",
+  "hsc_section",
   "hsc_group",
   "hsc_stream",
+  "column_break_hsc_a",
   "hsc_year",
   "hsc_medium",
-  "column_break_d",
+  "column_break_hsc_b",
+  "hsc_mark",
+  "hsc_out_of",
+  "college_section",
   "ug_course",
   "ug_year",
+  "column_break_d",
   "pg_course",
   "pg_year",
+  "column_break_teaching",
   "teaching_degree",
   "teaching_year",
   "degrees_section",
@@ -65,6 +73,14 @@
   "college_end_time",
   "column_break_timing",
   "reach_home_time",
+  "referral_tab",
+  "referral_section",
+  "referral_source",
+  "referral_platform",
+  "column_break_c",
+  "referral_name",
+  "referral_detail",
+  "office_tab",
   "office_section",
   "job_opening",
   "designation",
@@ -72,11 +88,11 @@
   "column_break_e",
   "remarks",
   "given_section",
+  "given_table",
   "given_brochure",
   "given_calendar",
   "given_visiting_card",
   "given_pen",
-  "column_break_f",
   "given_job_poster",
   "given_admission_poster",
   "poster_section",
@@ -86,6 +102,15 @@
   "gift_given"
  ],
  "fields": [
+  {
+   "fieldname": "candidate_tab",
+   "fieldtype": "Tab Break",
+   "label": "Candidate"
+  },
+  {
+   "fieldname": "candidate_section",
+   "fieldtype": "Section Break"
+  },
   {
    "fieldname": "applicant_name",
    "fieldtype": "Data",
@@ -170,6 +195,215 @@
    "label": "Resume"
   },
   {
+   "fieldname": "education_tab",
+   "fieldtype": "Tab Break",
+   "label": "Education"
+  },
+  {
+   "fieldname": "education_section",
+   "fieldtype": "Section Break",
+   "label": "Educational Qualification"
+  },
+  {
+   "fieldname": "qualifications",
+   "fieldtype": "Data",
+   "label": "Qualifications",
+   "in_standard_filter": 1,
+   "description": "Levels ticked on the enquiry form, e.g. 10th, 12th, UG."
+  },
+  {
+   "fieldname": "sslc_section",
+   "fieldtype": "Section Break",
+   "label": "10th (SSLC)"
+  },
+  {
+   "fieldname": "sslc_year",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('10th') || doc.sslc_year",
+   "fieldtype": "Data",
+   "label": "10th Year of Passing"
+  },
+  {
+   "fieldname": "sslc_medium",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('10th') || doc.sslc_medium",
+   "fieldtype": "Select",
+   "label": "10th Medium",
+   "options": "\nEnglish\nTamil"
+  },
+  {
+   "fieldname": "column_break_sslc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sslc_mark",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('10th') || doc.sslc_mark",
+   "fieldtype": "Float",
+   "label": "10th Marks Obtained",
+   "precision": "2"
+  },
+  {
+   "fieldname": "sslc_out_of",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('10th') || doc.sslc_out_of",
+   "fieldtype": "Int",
+   "label": "10th Out Of Marks",
+   "description": "Total marks, e.g. 500."
+  },
+  {
+   "fieldname": "hsc_section",
+   "fieldtype": "Section Break",
+   "label": "12th (HSC)"
+  },
+  {
+   "fieldname": "hsc_group",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('12th') || doc.hsc_group",
+   "fieldtype": "Select",
+   "label": "12th Group",
+   "options": "\nScience Group\nCommerce Group",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "hsc_stream",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('12th') || doc.hsc_stream",
+   "fieldtype": "Select",
+   "label": "12th Stream / Subject",
+   "options": "\nBiology\nComputer Science\nPure Science\nBusiness Maths\nComputer Application\nStatistics\nHistory\nPolitical Science"
+  },
+  {
+   "fieldname": "column_break_hsc_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hsc_year",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('12th') || doc.hsc_year",
+   "fieldtype": "Data",
+   "label": "12th Year of Passing"
+  },
+  {
+   "fieldname": "hsc_medium",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('12th') || doc.hsc_medium",
+   "fieldtype": "Select",
+   "label": "12th Medium",
+   "options": "\nEnglish\nTamil"
+  },
+  {
+   "fieldname": "column_break_hsc_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hsc_mark",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('12th') || doc.hsc_mark",
+   "fieldtype": "Float",
+   "label": "12th Marks Obtained",
+   "precision": "2"
+  },
+  {
+   "fieldname": "hsc_out_of",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('12th') || doc.hsc_out_of",
+   "fieldtype": "Int",
+   "label": "12th Out Of Marks",
+   "description": "Total marks, e.g. 500."
+  },
+  {
+   "fieldname": "college_section",
+   "fieldtype": "Section Break",
+   "label": "College: UG, PG & Teaching Degree"
+  },
+  {
+   "fieldname": "ug_course",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('UG') || doc.ug_course",
+   "fieldtype": "Data",
+   "label": "UG Course(s)"
+  },
+  {
+   "fieldname": "ug_year",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('UG') || doc.ug_year",
+   "fieldtype": "Select",
+   "label": "UG Current Year / Status",
+   "options": "\n1st Year\n2nd Year\n3rd Year\n4th Year\nCompleted"
+  },
+  {
+   "fieldname": "column_break_d",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pg_course",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('PG') || doc.pg_course",
+   "fieldtype": "Data",
+   "label": "PG Course(s)"
+  },
+  {
+   "fieldname": "pg_year",
+   "depends_on": "eval:!doc.qualifications || doc.qualifications.includes('PG') || doc.pg_year",
+   "fieldtype": "Select",
+   "label": "PG Current Year / Status",
+   "options": "\n1st Year\n2nd Year\nCompleted"
+  },
+  {
+   "fieldname": "column_break_teaching",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "teaching_degree",
+   "depends_on": "eval:!doc.qualifications || /Ed|Phil/.test(doc.qualifications) || doc.teaching_degree",
+   "fieldtype": "Data",
+   "label": "Teaching Degree(s)"
+  },
+  {
+   "fieldname": "teaching_year",
+   "depends_on": "eval:!doc.qualifications || /Ed|Phil/.test(doc.qualifications) || doc.teaching_year",
+   "fieldtype": "Select",
+   "label": "Teaching Degree Status",
+   "options": "\n1st Year\n2nd Year\nCompleted"
+  },
+  {
+   "fieldname": "degrees_section",
+   "fieldtype": "Section Break",
+   "label": "All Degrees: Status, Year of Passing & CGPA"
+  },
+  {
+   "fieldname": "degrees",
+   "fieldtype": "Table",
+   "label": "Degrees",
+   "options": "BB HR Job Enquiry Degree",
+   "description": "One row per degree, with its status, year of passing and CGPA."
+  },
+  {
+   "fieldname": "college_timing_section",
+   "fieldtype": "Section Break",
+   "label": "College Timing (Currently Studying)",
+   "description": "Filled by currently studying college students so HR can check tuition timing suitability."
+  },
+  {
+   "fieldname": "college_start_time",
+   "fieldtype": "Time",
+   "read_only": 1,
+   "label": "College Start Time",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "college_end_time",
+   "fieldtype": "Time",
+   "read_only": 1,
+   "label": "College End Time",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_timing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reach_home_time",
+   "fieldtype": "Time",
+   "read_only": 1,
+   "label": "Reaching Home Time",
+   "in_standard_filter": 1,
+   "description": "Expected time the candidate reaches home after college."
+  },
+  {
+   "fieldname": "referral_tab",
+   "fieldtype": "Tab Break",
+   "label": "Referred By"
+  },
+  {
    "fieldname": "referral_section",
    "fieldtype": "Section Break",
    "label": "Referred / Identified By"
@@ -207,129 +441,9 @@
    "description": "Student: class / standard. Friend: contact. Employee: Present Employee or Past Employee."
   },
   {
-   "fieldname": "education_section",
-   "fieldtype": "Section Break",
-   "label": "Educational Qualification"
-  },
-  {
-   "fieldname": "qualifications",
-   "fieldtype": "Data",
-   "label": "Qualifications",
-   "in_standard_filter": 1,
-   "description": "Levels ticked on the enquiry form, e.g. 10th, 12th, UG."
-  },
-  {
-   "fieldname": "sslc_year",
-   "fieldtype": "Data",
-   "label": "10th Year of Passing"
-  },
-  {
-   "fieldname": "sslc_medium",
-   "fieldtype": "Select",
-   "label": "10th Medium",
-   "options": "\nEnglish\nTamil"
-  },
-  {
-   "fieldname": "hsc_group",
-   "fieldtype": "Select",
-   "label": "12th Group",
-   "options": "\nScience Group\nCommerce Group",
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "hsc_stream",
-   "fieldtype": "Select",
-   "label": "12th Stream / Subject",
-   "options": "\nBiology\nComputer Science\nPure Science\nBusiness Maths\nComputer Application\nStatistics\nHistory\nPolitical Science"
-  },
-  {
-   "fieldname": "hsc_year",
-   "fieldtype": "Data",
-   "label": "12th Year of Passing"
-  },
-  {
-   "fieldname": "hsc_medium",
-   "fieldtype": "Select",
-   "label": "12th Medium",
-   "options": "\nEnglish\nTamil"
-  },
-  {
-   "fieldname": "column_break_d",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "ug_course",
-   "fieldtype": "Data",
-   "label": "UG Course(s)"
-  },
-  {
-   "fieldname": "ug_year",
-   "fieldtype": "Select",
-   "label": "UG Current Year / Status",
-   "options": "\n1st Year\n2nd Year\n3rd Year\n4th Year\nCompleted"
-  },
-  {
-   "fieldname": "pg_course",
-   "fieldtype": "Data",
-   "label": "PG Course(s)"
-  },
-  {
-   "fieldname": "pg_year",
-   "fieldtype": "Select",
-   "label": "PG Current Year / Status",
-   "options": "\n1st Year\n2nd Year\nCompleted"
-  },
-  {
-   "fieldname": "teaching_degree",
-   "fieldtype": "Data",
-   "label": "Teaching Degree(s)"
-  },
-  {
-   "fieldname": "teaching_year",
-   "fieldtype": "Select",
-   "label": "Teaching Degree Status",
-   "options": "\n1st Year\n2nd Year\nCompleted"
-  },
-  {
-   "fieldname": "degrees_section",
-   "fieldtype": "Section Break",
-   "label": "Degrees: Status & Year of Passing"
-  },
-  {
-   "fieldname": "degrees",
-   "fieldtype": "Table",
-   "label": "Degrees",
-   "options": "BB HR Job Enquiry Degree",
-   "description": "One row per degree, with its status and year of passing."
-  },
-  {
-   "fieldname": "college_timing_section",
-   "fieldtype": "Section Break",
-   "label": "College Timing (Currently Studying)",
-   "description": "Filled by currently studying college students so HR can check tuition timing suitability."
-  },
-  {
-   "fieldname": "college_start_time",
-   "fieldtype": "Time",
-   "label": "College Start Time",
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "college_end_time",
-   "fieldtype": "Time",
-   "label": "College End Time",
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "column_break_timing",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "reach_home_time",
-   "fieldtype": "Time",
-   "label": "Reaching Home Time",
-   "in_standard_filter": 1,
-   "description": "Expected time the candidate reaches home after college."
+   "fieldname": "office_tab",
+   "fieldtype": "Tab Break",
+   "label": "Office Use"
   },
   {
    "fieldname": "office_section",
@@ -370,6 +484,11 @@
    "label": "Given at Enquiry"
   },
   {
+   "fieldname": "given_table",
+   "fieldtype": "HTML",
+   "label": "Items Given"
+  },
+  {
    "fieldname": "given_brochure",
    "fieldtype": "Check",
    "label": "Internship Brochure"
@@ -388,10 +507,6 @@
    "fieldname": "given_pen",
    "fieldtype": "Check",
    "label": "Pen"
-  },
-  {
-   "fieldname": "column_break_f",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "given_job_poster",

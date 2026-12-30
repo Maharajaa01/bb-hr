@@ -17,7 +17,7 @@
  *      so a half-finished check-in is never interrupted by a reload.
  */
 
-const CACHE_VERSION = "1798225336081"
+const CACHE_VERSION = "1798382586662"
 const PRECACHE = [
 	"/assets/bb_academy_hrms/bbhr/assets/AppBar.vue_vue_type_script_setup_true_lang.D07PPyQV.js",
 	"/assets/bb_academy_hrms/bbhr/assets/AppButton.vue_vue_type_script_setup_true_lang.BBZOvrIX.js",

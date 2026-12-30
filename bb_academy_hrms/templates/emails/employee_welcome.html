@@ -1,0 +1,40 @@
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;color:#0f172a">
+  <div style="background:#0b1f3a;padding:18px 20px;border-radius:10px 10px 0 0">
+    <div style="color:#fbbf24;font-size:20px;font-weight:700;letter-spacing:.5px">BB ACADEMY</div>
+    <div style="color:#fff;font-size:13px">{{ _("Welcome to the team") }}</div>
+  </div>
+  <div style="border:1px solid #e2e8f0;border-top:0;padding:20px;border-radius:0 0 10px 10px">
+    <p style="margin:0 0 12px">{{ _("Dear {0},").format(employee_name | e) }}</p>
+    <p style="margin:0 0 16px">{{ _("Welcome to BB Academy! Your staff login is ready.") }}</p>
+
+    <p style="margin:0 0 6px;font-weight:700">{{ _("1. Your user name") }}</p>
+    <p style="margin:0 0 18px;padding:10px 12px;background:#f8fafc;border-radius:8px">{{ login_id | e }}</p>
+
+    <p style="margin:0 0 6px;font-weight:700">{{ _("2. Your password") }}</p>
+    {% if set_password_url %}
+    <p style="margin:0 0 14px">{{ _("Choose your own password using this button:") }}</p>
+    <p style="margin:0 0 14px"><a href="{{ set_password_url | e }}" style="display:inline-block;background:#0b1f3a;color:#fff;text-decoration:none;font-weight:700;padding:11px 22px;border-radius:8px">{{ _("Set Password") }}</a></p>
+    <p style="margin:0 0 6px;font-size:13px;color:#64748b">{{ _("Or copy this link:") }} <a href="{{ set_password_url | e }}" style="word-break:break-all">{{ set_password_url | e }}</a></p>
+    <p style="margin:0 0 18px;font-size:13px;color:#64748b">
+      {% if link_validity %}{{ _("The link works once and expires in {0}.").format(link_validity) }}{% else %}{{ _("The link works once.") }}{% endif %}
+      {{ _("If it has expired, enter your user name here to get a new one:") }} <a href="{{ forgot_url | e }}">{{ forgot_url | e }}</a>
+    </p>
+    {% else %}
+    <p style="margin:0 0 18px">{{ _("You already have a login, so keep using your current password. Forgot it? Reset it here:") }} <a href="{{ forgot_url | e }}">{{ forgot_url | e }}</a></p>
+    {% endif %}
+
+    <p style="margin:0 0 6px;font-weight:700">{{ _("3. Your web applications") }}</p>
+    <p style="margin:0 0 8px">{{ _("Once your password is set, sign in to these with the same user name and password:") }}</p>
+    <table style="border-collapse:collapse;width:100%;font-size:14px;background:#f8fafc;border-radius:8px">
+      {% for app in apps %}
+      <tr><td style="padding:10px 12px">
+        <b>{{ app.label | e }}</b><br>
+        <span style="color:#64748b">{{ app.description | e }}</span><br>
+        <a href="{{ app.url | e }}">{{ app.url | e }}</a>
+      </td></tr>
+      {% endfor %}
+    </table>
+
+    <p style="margin:18px 0 0">{{ _("Regards,") }}<br><b>{{ _("HR Team, Black Building (BB) Academy Pvt. Ltd.") }}</b></p>
+  </div>
+</div>

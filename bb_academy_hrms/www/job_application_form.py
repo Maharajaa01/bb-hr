@@ -8,7 +8,14 @@ Submits to bb_academy_hrms.api.recruitment.submit_application.
 import frappe
 from frappe.utils import fmt_money, format_datetime, getdate, today
 
-from bb_academy_hrms.utils.application_form import applicant_for_key, enquiry_qualifications, form_sections, is_open
+from bb_academy_hrms.utils.application_form import (
+	LANGUAGES,
+	applicant_for_key,
+	enquiry_qualifications,
+	experience_rows,
+	form_sections,
+	is_open,
+)
 
 no_cache = 1
 sitemap = 0
@@ -21,7 +28,7 @@ def page_context(context):
 	frappe.db.commit()  # get_csrf_token may have written the session
 	context.no_cache = 1
 	context.year = getdate(today()).year
-	context.asset_version = "20261224c"
+	context.asset_version = "20261230c"
 
 
 def get_context(context):
@@ -44,5 +51,7 @@ def get_context(context):
 	context.has_photo = bool(applicant.get("bbhr_photo"))
 	context.qualifications = enquiry_qualifications(applicant)
 	context.sections = form_sections(applicant) if context.state == "open" else []
+	context.languages = LANGUAGES
+	context.experiences = experience_rows(applicant)
 	context.key = frappe.form_dict.get("key")
 	return context

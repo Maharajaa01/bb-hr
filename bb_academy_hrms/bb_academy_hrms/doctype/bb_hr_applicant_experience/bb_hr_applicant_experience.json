@@ -1,0 +1,90 @@
+{
+ "actions": [],
+ "creation": "2026-12-30 19:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "work_type",
+  "organization",
+  "job_role",
+  "years",
+  "salary",
+  "currently_working",
+  "start_time",
+  "end_time"
+ ],
+ "fields": [
+  {
+   "fieldname": "work_type",
+   "fieldtype": "Select",
+   "label": "Work Type",
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "\nTeaching\nNon-Teaching",
+   "reqd": 1
+  },
+  {
+   "fieldname": "organization",
+   "fieldtype": "Data",
+   "label": "School / Institute / Company",
+   "in_list_view": 1,
+   "columns": 2,
+   "reqd": 1
+  },
+  {
+   "fieldname": "job_role",
+   "fieldtype": "Data",
+   "label": "Job Role",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "years",
+   "fieldtype": "Data",
+   "label": "Years of Experience",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "salary",
+   "fieldtype": "Data",
+   "label": "Salary",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "currently_working",
+   "fieldtype": "Check",
+   "label": "Currently Working",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Time",
+   "label": "Start Time",
+   "in_list_view": 1,
+   "columns": 1,
+   "depends_on": "currently_working"
+  },
+  {
+   "fieldname": "end_time",
+   "fieldtype": "Time",
+   "label": "End Time",
+   "in_list_view": 1,
+   "columns": 1,
+   "depends_on": "currently_working"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-30 20:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB_Academy_HRMS",
+ "name": "BB HR Applicant Experience",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

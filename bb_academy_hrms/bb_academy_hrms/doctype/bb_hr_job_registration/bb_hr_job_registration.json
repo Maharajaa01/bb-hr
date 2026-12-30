@@ -3,7 +3,7 @@
  "autoname": "JREG-.YYYY.-.#####",
  "naming_rule": "Expression (old style)",
  "creation": "2026-12-21 12:00:00.000000",
- "modified": "2026-12-22 10:00:00.000000",
+ "modified": "2026-12-30 19:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "description": "Registration bill for a job enquiry. Submitting it creates the Job Applicant and emails the candidate the job application form, already filled with the enquiry details.",
@@ -24,10 +24,9 @@
   "amount",
   "payment_mode",
   "reference_no",
+  "remarks",
   "form_section",
   "form_sent_on",
-  "column_break_b",
-  "remarks",
   "amended_from"
  ],
  "fields": [
@@ -114,6 +113,11 @@
    "mandatory_depends_on": "eval:doc.payment_mode!='Cash'"
   },
   {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
    "fieldname": "form_section",
    "fieldtype": "Section Break",
    "label": "Application Form"
@@ -125,16 +129,8 @@
    "read_only": 1,
    "no_copy": 1,
    "allow_on_submit": 1,
-   "description": "On submit the candidate is emailed a link to the job application form, already filled with the enquiry details."
-  },
-  {
-   "fieldname": "column_break_b",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "remarks",
-   "fieldtype": "Small Text",
-   "label": "Remarks"
+   "description": "When the candidate was last emailed the link to the job application form.",
+   "depends_on": "form_sent_on"
   },
   {
    "fieldname": "amended_from",

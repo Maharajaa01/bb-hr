@@ -15,6 +15,7 @@ from frappe.utils import cint, getdate, now_datetime, today, validate_email_addr
 
 from bb_academy_hrms.utils.application_form import (
 	EDITABLE_FIELDS,
+	LANGUAGES,
 	REQUIRED_FIELDS,
 	applicant_for_key,
 	is_open,
@@ -44,6 +45,8 @@ HSC_STREAMS = tuple(s for streams in HSC_GROUPS.values() for s in streams)
 MEDIUMS = ("English", "Tamil")
 UG_YEARS = ("1st Year", "2nd Year", "3rd Year", "4th Year", "Completed")
 TWO_YEARS = ("1st Year", "2nd Year", "Completed")
+WORK_TYPES = ("Teaching", "Non-Teaching")
+MAX_EXPERIENCES = 10
 TEACHING_DEGREES = ("B.Ed", "M.Ed", "M.Phil")
 
 
@@ -103,8 +106,82 @@ def _degrees(q, level, courses, statuses):
 		year = _year(r.get("year"), f"{label}: year of passing") or _missing(f"{label}: year of passing")
 		if status == "Completed" and int(year) > this_year:
 			frappe.throw(_("{0}: a completed degree cannot have a year of passing in the future.").format(label))
-		rows.append({"level": level, "course": name, "status": status, "year_of_passing": year})
+		cgpa = _number(r.get("cgpa"), f"{label}: CGPA", required=status == "Completed")
+		if cgpa is not None and not 0 < cgpa <= 10:
+			frappe.throw(_("{0}: CGPA must be above 0 and up to 10.").format(label))
+		rows.append({"level": level, "course": name, "status": status, "year_of_passing": year, "cgpa": cgpa})
 	return rows
+
+
+def _number(value, label, required=True):
+	value = _clean(value, 10)
+	if not value:
+		if required:
+			frappe.throw(_("Please enter {0}.").format(_(label)))
+		return None
+	if not re.fullmatch(r"\d+(\.\d*)?|\.\d+", value, re.ASCII):
+		frappe.throw(_("{0} must be a number.").format(_(label)))
+	return float(value)
+
+
+def _marks(q, level, year):
+	"""(marks obtained, total marks) of a 10th / 12th card; optional only when the year of passing is still to come."""
+	required = int(year) <= getdate(today()).year or bool(_clean(q.get("mark")) or _clean(q.get("out_of")))
+	mark = _number(q.get("mark"), f"{level} Marks Obtained", required)
+	out_of = _number(q.get("out_of"), f"{level} Total Marks", required)
+	if mark is None:
+		return None, None
+	if out_of != int(out_of) or not 0 < out_of <= 10000:
+		frappe.throw(_("Please check the {0} Total Marks.").format(level))
+	if mark > out_of:
+		frappe.throw(_("{0} Marks Obtained cannot be more than the Total Marks.").format(level))
+	return mark, int(out_of)
+
+
+def _split_list(value):
+	return [v.strip() for v in str(value or "").split(",") if v.strip()]
+
+
+def _languages(value, known):
+	"""Languages picked from the list (or already on the applicant), as "Tamil, English"."""
+	picked = list(dict.fromkeys(_split_list(value)))
+	if not picked or any(v not in LANGUAGES and v not in known for v in picked):
+		frappe.throw(_("Please choose your languages from the list."))
+	return ", ".join(picked)
+
+
+def _experiences(d):
+	"""Rows for the applicant's Work Experience table: one per job."""
+	given = d.get("experiences")
+	rows = [r for r in given if isinstance(r, dict)] if isinstance(given, list) else []
+	if not rows:
+		frappe.throw(_("Please add your work experience."))
+	if len(rows) > MAX_EXPERIENCES:
+		frappe.throw(_("Please add at most {0} jobs.").format(MAX_EXPERIENCES))
+	jobs = []
+	for i, r in enumerate(rows, 1):
+		work_type = _pick(r.get("work_type"), WORK_TYPES, f"Experience {i}: whether you worked as a teacher", required=True)
+		place = "School / Institute Name" if work_type == "Teaching" else "Company Name"
+		job = {"work_type": work_type}
+		for fieldname, label, required in (
+			("organization", place, True),
+			("job_role", "Job Role", True),
+			("years", "Years of Experience", True),
+			("salary", "Salary", False),
+		):
+			job[fieldname] = _clean(r.get(fieldname)) or None
+			if required and not job[fieldname]:
+				frappe.throw(_("Please fill {0}.").format(f"Experience {i}: {_(label)}"))
+		# Working hours only matter for a job they still have.
+		current = _pick(r.get("currently_working"), ("Yes", "No"), f"Experience {i}: whether you currently work here", required=True)
+		job["currently_working"] = int(current == "Yes")
+		if current == "Yes":
+			job["start_time"] = _time(r.get("start_time"), f"Experience {i}: Start Time")
+			job["end_time"] = _time(r.get("end_time"), f"Experience {i}: End Time")
+			if job["start_time"] == job["end_time"]:
+				frappe.throw(_("Experience {0}: Start Time and End Time cannot be the same.").format(i))
+		jobs.append(job)
+	return jobs
 
 
 def _missing(label):
@@ -261,6 +338,7 @@ def submit_enquiry(data):
 		q = quals["10th"]
 		values["sslc_medium"] = _pick(q.get("medium"), MEDIUMS, "10th Medium", required=True)
 		values["sslc_year"] = _year(q.get("year"), "10th Year of Passing") or _missing("10th Year of Passing")
+		values["sslc_mark"], values["sslc_out_of"] = _marks(q, "10th", values["sslc_year"])
 	if "12th" in levels:
 		q = quals["12th"]
 		hsc_group = _pick(q.get("hsc_group"), HSC_GROUPS, "12th Group", required=True)
@@ -268,6 +346,7 @@ def submit_enquiry(data):
 		values["hsc_stream"] = _pick(q.get("stream"), HSC_GROUPS[hsc_group], "12th Stream / Subject", required=True)
 		values["hsc_medium"] = _pick(q.get("medium"), MEDIUMS, "12th Medium", required=True)
 		values["hsc_year"] = _year(q.get("year"), "12th Year of Passing") or _missing("12th Year of Passing")
+		values["hsc_mark"], values["hsc_out_of"] = _marks(q, "12th", values["hsc_year"])
 	# UG / PG / teaching degrees: several courses each, every one with its own status and year of passing.
 	values["degrees"] = []
 	for level, courses, statuses, summary in (
@@ -323,6 +402,7 @@ def submit_application(key, data):
 	resume = _upload("resume_attachment", RESUME_TYPES, "Resume")
 	meta = frappe.get_meta("Job Applicant")
 
+	known = _split_list(applicant.bbhr_languages_known)
 	for fieldname in EDITABLE_FIELDS:
 		if fieldname not in d:
 			continue
@@ -339,6 +419,8 @@ def submit_application(key, data):
 				value = int(value)
 			except ValueError:
 				frappe.throw(_("{0} must be a whole number.").format(_(df.label)))
+		if value and df.fieldtype == "Float":
+			value = _number(value, df.label)
 		if value and df.fieldtype == "Percent":
 			try:
 				value = float(value)
@@ -351,6 +433,8 @@ def submit_application(key, data):
 	for fieldname in REQUIRED_FIELDS:
 		if not applicant.get(fieldname):
 			frappe.throw(_("Please fill {0}.").format(_(meta.get_field(fieldname).label)))
+	applicant.bbhr_languages_known = _languages(applicant.bbhr_languages_known, known)
+	applicant.set("bbhr_experiences", _experiences(d) if applicant.bbhr_experience_type == "Experienced" else [])
 	applicant.phone_number = _mobile(applicant.phone_number)
 	applicant.bbhr_contact_no_2 = _mobile(applicant.bbhr_contact_no_2, "Alternate Mobile No", required=False)
 	applicant.bbhr_date_of_birth = _dob(applicant.bbhr_date_of_birth)

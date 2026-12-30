@@ -22,7 +22,7 @@
  "list_columns": [],
  "login_required": 0,
  "max_attachment_size": 0,
- "modified": "2026-12-21 18:00:00.000000",
+ "modified": "2026-12-30 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB_Academy_HRMS",
  "name": "bb-job-application",
@@ -407,6 +407,18 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
+   "fieldname": "bbhr_ug_cgpa",
+   "fieldtype": "Float",
+   "label": "CGPA (out of 10)",
+   "reqd": 0
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "hidden": 0,
+   "max_length": 0,
+   "max_value": 0,
+   "read_only": 0,
+   "show_in_filter": 0,
    "fieldtype": "Column Break"
   },
   {
@@ -465,6 +477,18 @@
    "fieldname": "bbhr_pg_course",
    "fieldtype": "Data",
    "label": "Course & Department",
+   "reqd": 0
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "hidden": 0,
+   "max_length": 0,
+   "max_value": 0,
+   "read_only": 0,
+   "show_in_filter": 0,
+   "fieldname": "bbhr_pg_cgpa",
+   "fieldtype": "Float",
+   "label": "CGPA (out of 10)",
    "reqd": 0
   },
   {
@@ -541,6 +565,18 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
+   "fieldname": "bbhr_bed_cgpa",
+   "fieldtype": "Float",
+   "label": "CGPA (out of 10)",
+   "reqd": 0
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "hidden": 0,
+   "max_length": 0,
+   "max_value": 0,
+   "read_only": 0,
+   "show_in_filter": 0,
    "fieldtype": "Column Break"
   },
   {
@@ -608,6 +644,18 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
+   "fieldname": "bbhr_med_cgpa",
+   "fieldtype": "Float",
+   "label": "CGPA (out of 10)",
+   "reqd": 0
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "hidden": 0,
+   "max_length": 0,
+   "max_value": 0,
+   "read_only": 0,
+   "show_in_filter": 0,
    "fieldtype": "Column Break"
   },
   {
@@ -652,9 +700,10 @@
    "read_only": 0,
    "show_in_filter": 0,
    "fieldname": "bbhr_languages_known",
-   "fieldtype": "Data",
-   "label": "Language Known",
-   "reqd": 1
+   "fieldtype": "Small Text",
+   "label": "Languages Known",
+   "reqd": 1,
+   "description": "Separate with commas, e.g. Tamil, English."
   },
   {
    "allow_read_on_all_link_options": 0,
@@ -696,33 +745,9 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
-   "fieldname": "bbhr_positive_point_1",
-   "fieldtype": "Data",
-   "label": "Positive Points (About you) 1",
-   "reqd": 0
-  },
-  {
-   "allow_read_on_all_link_options": 0,
-   "hidden": 0,
-   "max_length": 0,
-   "max_value": 0,
-   "read_only": 0,
-   "show_in_filter": 0,
-   "fieldname": "bbhr_positive_point_2",
-   "fieldtype": "Data",
-   "label": "Positive Point 2",
-   "reqd": 0
-  },
-  {
-   "allow_read_on_all_link_options": 0,
-   "hidden": 0,
-   "max_length": 0,
-   "max_value": 0,
-   "read_only": 0,
-   "show_in_filter": 0,
-   "fieldname": "bbhr_positive_point_3",
-   "fieldtype": "Data",
-   "label": "Positive Point 3",
+   "fieldname": "bbhr_positive_point",
+   "fieldtype": "Small Text",
+   "label": "Positive Point About You",
    "reqd": 0
   },
   {
@@ -742,10 +767,11 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
-   "fieldname": "bbhr_exp_company",
-   "fieldtype": "Data",
-   "label": "Company / School / Institute Name",
-   "reqd": 0
+   "fieldname": "bbhr_experience_type",
+   "fieldtype": "Select",
+   "label": "Are you a Fresher or Experienced?",
+   "options": "\nFresher\nExperienced",
+   "reqd": 1
   },
   {
    "allow_read_on_all_link_options": 0,
@@ -754,54 +780,12 @@
    "max_value": 0,
    "read_only": 0,
    "show_in_filter": 0,
-   "fieldname": "bbhr_exp_job_role",
-   "fieldtype": "Data",
-   "label": "Job Role",
-   "reqd": 0
-  },
-  {
-   "allow_read_on_all_link_options": 0,
-   "hidden": 0,
-   "max_length": 0,
-   "max_value": 0,
-   "read_only": 0,
-   "show_in_filter": 0,
-   "fieldname": "bbhr_exp_years",
-   "fieldtype": "Data",
-   "label": "Years of Experience",
-   "reqd": 0
-  },
-  {
-   "allow_read_on_all_link_options": 0,
-   "hidden": 0,
-   "max_length": 0,
-   "max_value": 0,
-   "read_only": 0,
-   "show_in_filter": 0,
-   "fieldtype": "Column Break"
-  },
-  {
-   "allow_read_on_all_link_options": 0,
-   "hidden": 0,
-   "max_length": 0,
-   "max_value": 0,
-   "read_only": 0,
-   "show_in_filter": 0,
-   "fieldname": "bbhr_exp_salary",
-   "fieldtype": "Data",
-   "label": "Salary",
-   "reqd": 0
-  },
-  {
-   "allow_read_on_all_link_options": 0,
-   "hidden": 0,
-   "max_length": 0,
-   "max_value": 0,
-   "read_only": 0,
-   "show_in_filter": 0,
-   "fieldname": "bbhr_exp_timing",
-   "fieldtype": "Data",
-   "label": "Timing",
+   "fieldname": "bbhr_experiences",
+   "fieldtype": "Table",
+   "label": "Work Experience",
+   "options": "BB HR Applicant Experience",
+   "depends_on": "eval:doc.bbhr_experience_type == 'Experienced'",
+   "description": "Add one row for each job.",
    "reqd": 0
   },
   {

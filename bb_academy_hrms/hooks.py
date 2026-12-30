@@ -299,7 +299,10 @@ doc_events = {
 			"bb_academy_hrms.utils.employee_user.employee_validate",
 			"bb_academy_hrms.utils.joining_kit.employee_validate",
 		],
-		"after_insert": "bb_academy_hrms.utils.joining_kit.employee_after_insert",
+		"after_insert": [
+			"bb_academy_hrms.utils.joining_kit.employee_after_insert",
+			"bb_academy_hrms.utils.employee_welcome.employee_after_insert",
+		],
 		"on_update": "bb_academy_hrms.integrations.zkteco_push.employee_on_update",
 	},
 	"Employee Checkin": {

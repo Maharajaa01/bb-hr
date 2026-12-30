@@ -24,8 +24,21 @@ frappe.ui.form.on("Job Applicant", {
 	refresh(frm) {
 		const stage = frm.doc.bbhr_stage || "Applied";
 		if (!frm.is_new()) {
-			frm.dashboard.set_headline_alert(
-				`<b>${__(stage)}</b>: ${BB_HR_NEXT_STEP[stage] || ""}`,
+			const fee_due =
+				!frm.doc.bbhr_registration &&
+				!frm.doc.bbhr_fee_paid &&
+				["Applied", "Registered"].includes(stage) &&
+				frm.doc.status !== "Rejected";
+			const on = (fieldname) => [frappe.datetime.str_to_user(frm.doc[fieldname])];
+			const form_line = frm.doc.bbhr_form_submitted_on
+				? __("Application form submitted by the candidate on {0}.", on("bbhr_form_submitted_on"))
+				: frm.doc.bbhr_form_sent_on
+					? __("Application form emailed on {0}; not yet submitted.", on("bbhr_form_sent_on"))
+					: "";
+			frm.set_intro(
+				`<b>${__(stage)}</b>: ${BB_HR_NEXT_STEP[stage] || ""}` +
+					(fee_due ? `<br>${__("Registration fee not yet collected.")}` : "") +
+					(form_line ? `<br>${form_line}` : ""),
 				BB_HR_STAGE_COLOUR[stage] || "gray",
 			);
 		}
@@ -35,9 +48,6 @@ frappe.ui.form.on("Job Applicant", {
 				frappe.new_doc("BB HR Job Registration", { job_applicant: frm.doc.name }),
 			);
 			frm.change_custom_button_type(__("Register & Collect Fee"), null, "primary");
-			if (!frm.doc.bbhr_fee_paid) {
-				frm.dashboard.add_comment(__("Registration fee not yet collected."), "orange", true);
-			}
 		}
 		if (frm.doc.bbhr_job_enquiry) {
 			frm.add_custom_button(__("Job Enquiry"), () =>
@@ -46,15 +56,6 @@ frappe.ui.form.on("Job Applicant", {
 		if (frm.doc.bbhr_registration) {
 			frm.add_custom_button(__("Registration"), () =>
 				frappe.set_route("Form", "BB HR Job Registration", frm.doc.bbhr_registration), __("View"));
-		}
-		if (frm.doc.bbhr_form_submitted_on) {
-			frm.dashboard.add_comment(
-				__("Application form submitted by the candidate on {0}.", [frappe.datetime.str_to_user(frm.doc.bbhr_form_submitted_on)]),
-				"green", true);
-		} else if (frm.doc.bbhr_form_sent_on) {
-			frm.dashboard.add_comment(
-				__("Application form emailed on {0}; not yet submitted.", [frappe.datetime.str_to_user(frm.doc.bbhr_form_sent_on)]),
-				"blue", true);
 		}
 	},
 });

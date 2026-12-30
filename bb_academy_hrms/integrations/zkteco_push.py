@@ -91,7 +91,13 @@ def handle(endpoint):
 	seen = {"last_seen": now_datetime(), "last_ip": ip}
 	if request.args.get("pushver"):
 		seen["firmware"] = request.args.get("pushver")[:140]
-	frappe.db.set_value(DOCTYPE, device.name, seen, update_modified=False)
+	try:
+		frappe.db.set_value(DOCTYPE, device.name, seen, update_modified=False)
+	except frappe.QueryDeadlockError:
+		if endpoint != "getrequest":
+			raise  # answered with an error, so the device retries
+		# another request just updated this device; a missed last_seen must not fail the poll
+		frappe.db.rollback()
 	frappe.local.flags.commit = True  # Frappe rolls back GET requests otherwise
 
 	if not device.enabled:

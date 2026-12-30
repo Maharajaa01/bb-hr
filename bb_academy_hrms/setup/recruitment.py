@@ -75,8 +75,24 @@ def _school(prefix, title, after, stream=False):
 	return fields
 
 
+def _hidden(after, *fields):
+	rows = []
+	for fieldname, label in fields:
+		rows.append({"fieldname": fieldname, "fieldtype": "Data", "label": label, "hidden": 1, "insert_after": after})
+		after = fieldname
+	return rows
+
+
+def _folds(prefix):
+	"""A section that starts closed until the candidate has something in it."""
+	return {
+		"collapsible": 1,
+		"collapsible_depends_on": f"eval:doc.{prefix}_course || doc.{prefix}_college || doc.{prefix}_year",
+	}
+
+
 def _college(prefix, title, after, years):
-	"""UG / PG / B.Ed / M.Ed block: college, course, percentage, timing, current year."""
+	"""UG / PG / B.Ed / M.Ed block: college, course, CGPA, percentage, timing, current year."""
 	return [
 		{"fieldname": f"{prefix}_college", "fieldtype": "Data", "label": f"{title} College Name", "insert_after": after},
 		{
@@ -86,15 +102,23 @@ def _college(prefix, title, after, years):
 			"insert_after": f"{prefix}_college",
 		},
 		{
+			"fieldname": f"{prefix}_cgpa",
+			"fieldtype": "Float",
+			"label": f"{title} CGPA (out of 10)",
+			"precision": "2",
+			"insert_after": f"{prefix}_course",
+		},
+		{
 			"fieldname": f"{prefix}_percentage",
 			"fieldtype": "Percent",
 			"label": f"{title} Percentage (%)",
-			"insert_after": f"{prefix}_course",
+			"insert_after": f"{prefix}_cgpa",
 		},
 		{
 			"fieldname": f"{prefix}_timing",
 			"fieldtype": "Data",
 			"label": f"{title} College Timing",
+			"depends_on": f"eval:doc.{prefix}_year != 'Completed' && (doc.{prefix}_year || doc.{prefix}_timing)",
 			"insert_after": f"{prefix}_percentage",
 		},
 		{
@@ -131,7 +155,7 @@ REGISTRATION_FIELDS = [
 		"in_standard_filter": 1,
 		"insert_after": "designation",
 	},
-	{"fieldname": "bbhr_application_tab", "fieldtype": "Tab Break", "label": "Application Form", "insert_after": "bbhr_staff_type"},
+	{"fieldname": "bbhr_application_tab", "fieldtype": "Tab Break", "label": "Personal", "insert_after": "bbhr_staff_type"},
 	{"fieldname": "bbhr_fee_section", "fieldtype": "Section Break", "label": "Registration & Form Fee", "insert_after": "bbhr_application_tab"},
 	{
 		"fieldname": "bbhr_job_enquiry",
@@ -400,12 +424,12 @@ RECRUITMENT_FIELDS = {
 			"insert_after": "bbhr_contact_no_2",
 		},
 		# School
-		{"fieldname": "bbhr_school_section", "fieldtype": "Section Break", "label": "10th / 12th STD", "insert_after": "bbhr_photo"},
+		{"fieldname": "bbhr_school_section", "fieldtype": "Section Break", "label": "10th STD", "insert_after": "bbhr_photo"},
 		*_school("bbhr_sslc", "10th", "bbhr_school_section"),
 		{"fieldname": "bbhr_school_col", "fieldtype": "Column Break", "insert_after": "bbhr_sslc_year"},
 		*_school("bbhr_hsc", "12th", "bbhr_school_col", stream=True),
 		# UG / PG
-		{"fieldname": "bbhr_degree_section", "fieldtype": "Section Break", "label": "UG / PG", "insert_after": "bbhr_hsc_stream"},
+		{"fieldname": "bbhr_degree_section", "fieldtype": "Section Break", "label": "UG", **_folds("bbhr_ug"), "insert_after": "bbhr_hsc_stream"},
 		*_college("bbhr_ug", "UG", "bbhr_degree_section", UG_YEARS),
 		{"fieldname": "bbhr_degree_col", "fieldtype": "Column Break", "insert_after": "bbhr_ug_year"},
 		*_college("bbhr_pg", "PG", "bbhr_degree_col", TWO_YEARS),
@@ -413,7 +437,8 @@ RECRUITMENT_FIELDS = {
 		{
 			"fieldname": "bbhr_teaching_section",
 			"fieldtype": "Section Break",
-			"label": "B.Ed / M.Ed / M.Phil / PhD",
+			"label": "B.Ed",
+			**_folds("bbhr_bed"),
 			"insert_after": "bbhr_pg_year",
 		},
 		*_college("bbhr_bed", "B.Ed", "bbhr_teaching_section", TWO_YEARS),
@@ -421,7 +446,7 @@ RECRUITMENT_FIELDS = {
 		*_college("bbhr_med", "M.Ed / M.Phil / PhD", "bbhr_teaching_col", TWO_YEARS),
 		# About
 		{"fieldname": "bbhr_about_section", "fieldtype": "Section Break", "label": "Skills & About You", "insert_after": "bbhr_med_year"},
-		{"fieldname": "bbhr_languages_known", "fieldtype": "Data", "label": "Language Known", "insert_after": "bbhr_about_section"},
+		{"fieldname": "bbhr_languages_known", "fieldtype": "Small Text", "label": "Languages Known", "insert_after": "bbhr_about_section"},
 		{
 			"fieldname": "bbhr_additional_skills",
 			"fieldtype": "Small Text",
@@ -431,31 +456,81 @@ RECRUITMENT_FIELDS = {
 		{"fieldname": "bbhr_hobbies", "fieldtype": "Data", "label": "Hobbies", "insert_after": "bbhr_additional_skills"},
 		{"fieldname": "bbhr_about_col", "fieldtype": "Column Break", "insert_after": "bbhr_hobbies"},
 		{
-			"fieldname": "bbhr_positive_point_1",
-			"fieldtype": "Data",
-			"label": "Positive Point 1 (About you)",
+			"fieldname": "bbhr_positive_point",
+			"fieldtype": "Small Text",
+			"label": "Positive Point About You",
 			"insert_after": "bbhr_about_col",
 		},
-		{"fieldname": "bbhr_positive_point_2", "fieldtype": "Data", "label": "Positive Point 2", "insert_after": "bbhr_positive_point_1"},
-		{"fieldname": "bbhr_positive_point_3", "fieldtype": "Data", "label": "Positive Point 3", "insert_after": "bbhr_positive_point_2"},
-		# Experience
+		# Experience: one row per job, for experienced candidates
 		{
 			"fieldname": "bbhr_experience_section",
 			"fieldtype": "Section Break",
 			"label": "Experience Details",
-			"insert_after": "bbhr_positive_point_3",
+			"insert_after": "bbhr_positive_point",
 		},
 		{
-			"fieldname": "bbhr_exp_company",
-			"fieldtype": "Data",
-			"label": "Company / School / Institute Name",
+			"fieldname": "bbhr_experience_type",
+			"fieldtype": "Select",
+			"label": "Fresher / Experienced",
+			"options": "\nFresher\nExperienced",
+			"in_standard_filter": 1,
 			"insert_after": "bbhr_experience_section",
 		},
-		{"fieldname": "bbhr_exp_job_role", "fieldtype": "Data", "label": "Job Role", "insert_after": "bbhr_exp_company"},
-		{"fieldname": "bbhr_exp_years", "fieldtype": "Data", "label": "Years of Experience", "insert_after": "bbhr_exp_job_role"},
-		{"fieldname": "bbhr_experience_col", "fieldtype": "Column Break", "insert_after": "bbhr_exp_years"},
-		{"fieldname": "bbhr_exp_salary", "fieldtype": "Data", "label": "Salary", "insert_after": "bbhr_experience_col"},
-		{"fieldname": "bbhr_exp_timing", "fieldtype": "Data", "label": "Timing", "insert_after": "bbhr_exp_salary"},
+		{
+			"fieldname": "bbhr_experiences",
+			"fieldtype": "Table",
+			"label": "Work Experience",
+			"options": "BB HR Applicant Experience",
+			"depends_on": "eval:doc.bbhr_experience_type == 'Experienced'",
+			"insert_after": "bbhr_experience_type",
+		},
+		# Replaced by the fields above; kept hidden so nothing stored in them is lost.
+		*_hidden(
+			"bbhr_experiences",
+			("bbhr_positive_point_1", "Positive Point 1 (About you)"),
+			("bbhr_positive_point_2", "Positive Point 2"),
+			("bbhr_positive_point_3", "Positive Point 3"),
+			("bbhr_exp_company", "Company / School / Institute Name"),
+			("bbhr_exp_job_role", "Job Role"),
+			("bbhr_exp_years", "Years of Experience"),
+			("bbhr_exp_salary", "Salary"),
+			("bbhr_exp_timing", "Timing"),
+		),
+		# Tabs, sections and columns placed by APPLICANT_FIELD_ORDER
+		{"fieldname": "bbhr_education_tab", "fieldtype": "Tab Break", "label": "Education", "insert_after": "bbhr_photo"},
+		{"fieldname": "bbhr_hsc_section", "fieldtype": "Section Break", "label": "12th STD", "insert_after": "bbhr_sslc_year"},
+		{
+			"fieldname": "bbhr_pg_section",
+			"fieldtype": "Section Break",
+			"label": "PG",
+			**_folds("bbhr_pg"),
+			"insert_after": "bbhr_ug_year",
+		},
+		{
+			"fieldname": "bbhr_med_section",
+			"fieldtype": "Section Break",
+			"label": "M.Ed / M.Phil / PhD",
+			**_folds("bbhr_med"),
+			"insert_after": "bbhr_bed_year",
+		},
+		{"fieldname": "bbhr_experience_tab", "fieldtype": "Tab Break", "label": "Experience", "insert_after": "bbhr_positive_point"},
+		*[
+			{"fieldname": fieldname, "fieldtype": "Column Break", "insert_after": after}
+			for fieldname, after in (
+				("bbhr_form_col", "bbhr_fee_payment_mode"),
+				("bbhr_photo_col", "bbhr_contact_no_2"),
+				("bbhr_sslc_col_2", "bbhr_sslc_out_of"),
+				("bbhr_hsc_col", "bbhr_hsc_medium"),
+				("bbhr_hsc_col_2", "bbhr_hsc_out_of"),
+				("bbhr_ug_col_2", "bbhr_ug_timing"),
+				("bbhr_pg_col", "bbhr_pg_course"),
+				("bbhr_pg_col_2", "bbhr_pg_timing"),
+				("bbhr_bed_col_2", "bbhr_bed_timing"),
+				("bbhr_med_col", "bbhr_med_course"),
+				("bbhr_med_col_2", "bbhr_med_timing"),
+				("bbhr_other_col", "bbhr_medical_problems"),
+			)
+		],
 		# Declaration
 		{"fieldname": "bbhr_other_section", "fieldtype": "Section Break", "label": "Other Details", "insert_after": "bbhr_exp_timing"},
 		{
@@ -516,6 +591,86 @@ RECRUITMENT_FIELDS = {
 }
 
 
+# The Job Applicant form, top to bottom (standard fields included).
+APPLICANT_FIELD_ORDER = """
+details_section applicant_name phone_number email_id
+	column_break_3 job_title designation bbhr_staff_type
+	column_break_enue status bbhr_stage applicant_rating
+bbhr_fee_section bbhr_job_enquiry bbhr_registration
+	bbhr_fee_col bbhr_application_fee bbhr_fee_paid bbhr_fee_payment_mode
+	bbhr_form_col bbhr_form_sent_on bbhr_form_submitted_on bbhr_form_key
+source_and_rating_section source source_name
+	column_break_13 employee_referral bbhr_referred_by
+
+bbhr_application_tab
+bbhr_personal_section bbhr_date_of_birth bbhr_age bbhr_marital_status
+	bbhr_personal_col bbhr_contact_no_2 bbhr_address country
+	bbhr_photo_col bbhr_photo
+bbhr_about_section bbhr_languages_known bbhr_hobbies
+	bbhr_about_col bbhr_additional_skills bbhr_positive_point
+section_break_6 resume_attachment resume_link resume_preview_html open_resume_button cover_letter notes
+bbhr_other_section bbhr_medical_problems
+	bbhr_other_col bbhr_declaration
+
+bbhr_education_tab
+bbhr_school_section bbhr_sslc_school bbhr_sslc_medium bbhr_sslc_year
+	bbhr_school_col bbhr_sslc_mark bbhr_sslc_out_of
+	bbhr_sslc_col_2 bbhr_sslc_percentage bbhr_sslc_centum
+bbhr_hsc_section bbhr_hsc_school bbhr_hsc_medium bbhr_hsc_year bbhr_hsc_stream
+	bbhr_hsc_col bbhr_hsc_mark bbhr_hsc_out_of
+	bbhr_hsc_col_2 bbhr_hsc_percentage bbhr_hsc_centum
+bbhr_degree_section bbhr_ug_college bbhr_ug_course
+	bbhr_degree_col bbhr_ug_year bbhr_ug_timing
+	bbhr_ug_col_2 bbhr_ug_cgpa bbhr_ug_percentage
+bbhr_pg_section bbhr_pg_college bbhr_pg_course
+	bbhr_pg_col bbhr_pg_year bbhr_pg_timing
+	bbhr_pg_col_2 bbhr_pg_cgpa bbhr_pg_percentage
+bbhr_teaching_section bbhr_bed_college bbhr_bed_course
+	bbhr_teaching_col bbhr_bed_year bbhr_bed_timing
+	bbhr_bed_col_2 bbhr_bed_cgpa bbhr_bed_percentage
+bbhr_med_section bbhr_med_college bbhr_med_course
+	bbhr_med_col bbhr_med_year bbhr_med_timing
+	bbhr_med_col_2 bbhr_med_cgpa bbhr_med_percentage
+
+bbhr_experience_tab
+bbhr_experience_section bbhr_experience_type bbhr_experiences
+	bbhr_positive_point_1 bbhr_positive_point_2 bbhr_positive_point_3
+	bbhr_exp_company bbhr_exp_job_role bbhr_exp_years bbhr_exp_salary bbhr_exp_timing
+
+bbhr_interview_tab
+bbhr_comm_section bbhr_comm_date bbhr_comm_result
+	bbhr_comm_col bbhr_comm_remarks
+bbhr_md_section bbhr_md_decision
+	bbhr_md_col bbhr_md_remarks
+bbhr_demo_section bbhr_demo_topic bbhr_demo_date
+	bbhr_demo_col bbhr_demo_result bbhr_demo_panel
+
+bbhr_office_tab
+bbhr_assessment_section bbhr_skill_name bbhr_skill_rating bbhr_reading_skill
+	bbhr_assessment_col bbhr_selection
+bbhr_terms_section bbhr_joining_type bbhr_joining_date bbhr_joining_job_role bbhr_office_timing
+	bbhr_terms_col bbhr_internship_duration bbhr_internship_stipend bbhr_part_time_salary bbhr_full_time_salary
+
+salary_expectation_tab currency
+	column_break_18 lower_range upper_range
+""".split()
+
+
+def arrange_applicant_form():
+	"""Only the first time, so an order HR sets in Customize Form is kept."""
+	if frappe.db.exists("Property Setter", {"doc_type": "Job Applicant", "property": "field_order"}):
+		return
+	make_property_setter(
+		"Job Applicant",
+		None,
+		"field_order",
+		frappe.as_json(APPLICANT_FIELD_ORDER, indent=None),
+		"Data",
+		for_doctype=True,
+		validate_fields_for_doctype=False,
+	)
+
+
 OFFER_LETTER_FORMAT = "BB Offer Letter"
 
 
@@ -528,6 +683,7 @@ OFFER_SETTING_DEFAULTS = {
 
 def setup():
 	create_custom_fields(RECRUITMENT_FIELDS, update=True)
+	arrange_applicant_form()
 	for field, value in OFFER_SETTING_DEFAULTS.items():
 		if frappe.db.get_single_value("BB HR Settings", field) in (None, ""):
 			frappe.db.set_single_value("BB HR Settings", field, value)
@@ -547,8 +703,8 @@ def setup():
 IN_PROGRESS = ["Communication Test", "MD Review", "Demo Class"]
 
 WORKSPACE_SHORTCUTS = [
-	{"label": "Job Enquiry Form", "type": "URL", "url": "/job-enquiry", "color": "Blue"},
-	{"label": "Application Form", "type": "URL", "url": "/apply", "color": "Cyan"},
+	# Its click asks for the candidate's email (recruitment_flow/flow.js); the URL is only a fallback.
+	{"label": "Send Job Enquiry Form", "type": "URL", "url": "/app/bb-hr-job-enquiry", "color": "Blue"},
 	{
 		"label": "Enquiries",
 		"type": "DocType",
@@ -557,6 +713,14 @@ WORKSPACE_SHORTCUTS = [
 		"stats_filter": '{"status": ["=", "New"]}',
 		"format": "{} New",
 		"color": "Orange",
+	},
+	{
+		"label": "Job Applicant",
+		"type": "DocType",
+		"link_to": "Job Applicant",
+		"doc_view": "List",
+		"format": "{} Total",
+		"color": "Cyan",
 	},
 	{
 		"label": "In Interview",

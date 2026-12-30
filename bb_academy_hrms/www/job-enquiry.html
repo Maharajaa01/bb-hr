@@ -139,6 +139,14 @@
           {%- macro year_select(label) -%}
               <select class="bb-select" data-q="year" data-label="{{ _('Year of Passing') }}" aria-label="{{ label }}"><option value="">{{ _("Year of Passing") }}</option>{% for y in years %}<option>{{ y }}</option>{% endfor %}</select>
           {%- endmacro -%}
+          {%- macro marks(level) -%}
+              <div class="bb-q-sub">{{ _("Marks Obtained") }}</div>
+              <div class="bb-marks">
+                <div><input class="bb-input" type="number" inputmode="decimal" min="0" step="any" data-q="mark" data-label="{{ _('Marks Obtained') }}" aria-label="{{ level }} {{ _('Marks Obtained') }}" placeholder="{{ _('Marks obtained') }}" /></div>
+                <span class="bb-marks-sep">{{ _("out of") }}</span>
+                <div><input class="bb-input" type="number" inputmode="numeric" min="1" step="1" data-q="out_of" data-label="{{ _('Total Marks (out of)') }}" aria-label="{{ level }} {{ _('Total Marks (out of)') }}" placeholder="{{ _('Total marks') }}" /></div>
+              </div>
+          {%- endmacro -%}
           <div class="bb-q" data-level="10th">
             <button type="button" class="bb-q-head" aria-pressed="false">10th <span class="tick">✓</span></button>
             <div class="bb-q-body">
@@ -147,6 +155,7 @@
               {{ medium() }}
               <div class="bb-q-arrow">↓</div>
               {{ year_select(_("10th Year of Passing")) }}
+              {{ marks("10th") }}
             </div>
           </div>
           <div class="bb-q" data-level="12th">
@@ -166,6 +175,7 @@
               {{ medium() }}
               <div class="bb-q-arrow">↓</div>
               {{ year_select(_("12th Year of Passing")) }}
+              {{ marks("12th") }}
             </div>
           </div>
           {%- for level, title, courses, years_opts in [
@@ -181,7 +191,7 @@
               </div>
               <input class="bb-input" data-q="other" data-label="{{ _('Other course name') }}" maxlength="140" placeholder="{{ _('Enter your course') }}" hidden />
               <div class="bb-q-arrow">↓</div>
-              <div class="bb-q-sub">{{ _("Step 2: Status & Year of Passing for each") }} <span class="bb-q-note">{{ _("(expected year, if still studying)") }}</span></div>
+              <div class="bb-q-sub">{{ _("Step 2: Status, Year of Passing & CGPA for each") }} <span class="bb-q-note">{{ _("(expected year, if still studying)") }}</span></div>
               <div class="bb-deg-rows" data-statuses='{{ years_opts | tojson }}'><div class="bb-hint">{{ _("Choose a course above first.") }}</div></div>
             </div>
           </div>
@@ -195,7 +205,7 @@
               </div>
               {%- set teach_statuses = [("1st Year", _("1st Year")), ("2nd Year", _("2nd Year")), ("Completed", _("Completed"))] %}
               <div class="bb-q-arrow">↓</div>
-              <div class="bb-q-sub">{{ _("Step 2: Status & Year of Passing for each") }} <span class="bb-q-note">{{ _("(expected year, if still studying)") }}</span></div>
+              <div class="bb-q-sub">{{ _("Step 2: Status, Year of Passing & CGPA for each") }} <span class="bb-q-note">{{ _("(expected year, if still studying)") }}</span></div>
               <div class="bb-deg-rows" data-statuses='{{ teach_statuses | tojson }}'><div class="bb-hint">{{ _("Choose a course above first.") }}</div></div>
             </div>
           </div>
@@ -259,6 +269,14 @@
   const { $, $$, radioGroup, checkGroup, post, showError, markInvalid, fileLabel } = window.bbForms;
   const form = $("#bb-enquiry"), errBox = $("#bb-error");
   const T = {{ messages | tojson }};
+  Object.assign(T, {
+    this_year: new Date().getFullYear(),
+    deg_cgpa: {{ _("CGPA (out of 10)") | tojson }},
+    deg_cgpa_so_far: {{ _("CGPA so far, out of 10 (optional)") | tojson }},
+    cgpa_range: {{ _("CGPA must be above 0 and up to 10") | tojson }},
+    mark_range: {{ _("Marks must be between 0 and the total marks") | tojson }},
+    total_invalid: {{ _("Total marks must be a whole number above 0") | tojson }},
+  });
 
   // Age from DOB
   const dob = $("#f-dob"), age = $("#f-age");
@@ -297,17 +315,19 @@
         if (rows.has(c)) return;
         const el = document.createElement("div");
         el.className = "bb-deg-row";
-        el.innerHTML = `<div class="bb-deg-name"></div><div class="bb-chips" role="radiogroup"></div><select class="bb-select"></select>`;
-        const statusEl = el.children[1], year = el.children[2];
+        el.innerHTML = `<div class="bb-deg-name"></div><div class="bb-chips" role="radiogroup"></div><select class="bb-select"></select><input class="bb-input" type="number" inputmode="decimal" min="0" max="10" step="any" />`;
+        const statusEl = el.children[1], year = el.children[2], cgpa = el.children[3];
+        cgpa.placeholder = T.deg_cgpa;
         statuses.forEach(([v, l]) => {
           const chip = document.createElement("span");
           chip.className = "bb-chip"; chip.setAttribute("role", "radio"); chip.dataset.value = v; chip.textContent = l;
           statusEl.appendChild(chip);
         });
         year.innerHTML = $("#bb-deg-years").innerHTML;
-        const r = { course: c, el, statusEl, year, name: el.children[0] };
+        const r = { course: c, el, statusEl, year, cgpa, name: el.children[0] };
         r.status = radioGroup(statusEl, (v) => {
           year.options[0].textContent = v && v !== "Completed" ? T.deg_expected : T.deg_year;
+          cgpa.placeholder = v && v !== "Completed" ? T.deg_cgpa_so_far : T.deg_cgpa;
           clearFieldError(statusEl);
           refreshIncomplete();
           syncCollegeTiming();
@@ -316,9 +336,14 @@
           clearFieldError(year);
           refreshIncomplete();
         });
+        cgpa.addEventListener("input", () => {
+          clearFieldError(cgpa);
+          refreshIncomplete();
+        });
         r.name.textContent = rowName(c);
         statusEl.setAttribute("aria-label", `${rowName(c)} ${T.deg_status}`);
         year.setAttribute("aria-label", `${rowName(c)} ${T.deg_year}`);
+        cgpa.setAttribute("aria-label", `${rowName(c)} ${T.deg_cgpa}`);
         rows.set(c, r);
       });
       // keep rows in the chips' order
@@ -388,9 +413,9 @@
       value() {
         const v = {};
         Object.entries(groups).forEach(([k, g]) => { v[k] = g.get(); });
-        $$("select[data-q]", card).forEach((el) => { v[el.dataset.q] = el.value; });
+        $$("select[data-q], .bb-marks [data-q]", card).forEach((el) => { v[el.dataset.q] = el.value; });
         if (other && !other.hidden) v.other = other.value.trim();
-        if (rowBox) v.degrees = [...rows.values()].map((r) => ({ course: r.course, status: r.status.get(), year: r.year.value }));
+        if (rowBox) v.degrees = [...rows.values()].map((r) => ({ course: r.course, status: r.status.get(), year: r.year.value, cgpa: r.cgpa.value }));
         return v;
       },
       // [{el, label, msg}] of what this card still needs.
@@ -402,6 +427,15 @@
             if (!el.hidden && !el.value.trim()) {
               out.push({ el, label: `${q.level}: ${el.dataset.label}`, msg: T.q_enter.replace("{0}", el.dataset.label) });
             }
+            return;
+          }
+          if (k === "mark" || k === "out_of") {
+            const add = (msg) => out.push({ el, label: `${q.level}: ${el.dataset.label}`, msg });
+            // Not needed before the exam: a year of passing still to come.
+            const needed = !(Number(v.year) > T.this_year) || v.mark || v.out_of;
+            if (!v[k]) { if (needed) add(T.q_enter.replace("{0}", el.dataset.label)); }
+            else if (k === "out_of" && !(Number.isInteger(+v.out_of) && +v.out_of > 0)) add(T.total_invalid);
+            else if (k === "mark" && (+v.mark < 0 || (+v.out_of > 0 && +v.mark > +v.out_of))) add(T.mark_range);
             return;
           }
           if (el.hidden) return;
@@ -416,6 +450,11 @@
           const yrLabel = st && st !== "Completed" ? T.deg_expected : T.deg_year;
           if (!st) out.push({ el: r.statusEl, label: `${n}: ${T.deg_status}`, msg: T.q_select.replace("{0}", T.deg_status) });
           if (!r.year.value) out.push({ el: r.year, label: `${n}: ${T.deg_year}`, msg: T.q_select.replace("{0}", yrLabel) });
+          // CGPA is optional while still studying.
+          const cg = r.cgpa.value;
+          if (!cg ? st === "Completed" || r.cgpa.validity.badInput : !(+cg > 0 && +cg <= 10)) {
+            out.push({ el: r.cgpa, label: `${n}: ${T.deg_cgpa}`, msg: cg ? T.cgpa_range : T.q_enter.replace("{0}", T.deg_cgpa) });
+          }
         });
         return out;
       },
@@ -473,6 +512,14 @@
       el.addEventListener("mousedown", (e) => { if (!mayOpen()) e.preventDefault(); });
       el.addEventListener("change", () => {
         if (el.value) { setOn(true); clearFieldError(el); }
+        refreshIncomplete();
+      });
+    });
+    $$(".bb-marks [data-q]", card).forEach((el) => {
+      el.addEventListener("mousedown", (e) => { if (!mayOpen()) e.preventDefault(); });
+      el.addEventListener("input", () => {
+        if (el.value) setOn(true);
+        clearFieldError(el);
         refreshIncomplete();
       });
     });

@@ -132,7 +132,7 @@
 		});
 	}
 
-	// Desk links open in place; public forms (/job-enquiry, /apply) open in a new tab.
+	// Desk links open in place; the public form (/job-enquiry) opens in a new tab.
 	root.querySelectorAll("a[data-route]").forEach((a) => {
 		const route = a.dataset.route;
 		a.setAttribute("href", route);
@@ -143,6 +143,23 @@
 			frappe.router.push_state(route);
 		});
 	});
+
+	// The "Send Job Enquiry Form" shortcut asks for an email instead of opening a page.
+	if (!window.bb_hr_send_enquiry_shortcut) {
+		window.bb_hr_send_enquiry_shortcut = true;
+		document.addEventListener(
+			"click",
+			async (e) => {
+				const shortcut = e.target.closest && e.target.closest('.shortcut-widget-box[aria-label="Send Job Enquiry Form"]');
+				if (!shortcut || shortcut.closest(".edit-mode")) return;
+				e.preventDefault();
+				e.stopPropagation(); // before the shortcut's own click
+				await frappe.require("/assets/bb_academy_hrms/js/send_job_enquiry.js");
+				window.bb_hr_send_job_enquiry();
+			},
+			true,
+		);
+	}
 
 	// Start animation
 	syncPlayUI();

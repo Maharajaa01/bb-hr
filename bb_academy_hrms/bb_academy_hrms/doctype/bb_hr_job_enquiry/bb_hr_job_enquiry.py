@@ -61,6 +61,11 @@ class BBHRJobEnquiry(Document):
 		for source, target in APPLICANT_FIELDS.items():
 			if self.get(source):
 				applicant.set(target, self.get(source))
+		# Mark is free text on the applicant, which works out the percentage from these two.
+		for level in ("sslc", "hsc"):
+			if self.get(f"{level}_out_of"):
+				applicant.set(f"bbhr_{level}_mark", f"{self.get(f'{level}_mark') or 0:g}")
+				applicant.set(f"bbhr_{level}_out_of", self.get(f"{level}_out_of"))
 		# Teaching degrees may be several ("B.Ed, M.Ed"): B.Ed has its own block, M.Ed / M.Phil share one.
 		teach = [r for r in self.get("degrees") or [] if r.level == "B.Ed / M.Ed / M.Phil"]
 		if not teach and self.teaching_degree:  # enquiries made before the Degrees table
@@ -69,17 +74,20 @@ class BBHRJobEnquiry(Document):
 			if group:
 				applicant.set(f"{prefix}_course", ", ".join(r.course for r in group))
 				applicant.set(f"{prefix}_year", group[0].status)
+		rows = self.get("degrees") or []
+		blocks = (
+			("bbhr_ug", lambda r: r.level == "UG"),
+			("bbhr_pg", lambda r: r.level == "PG"),
+			("bbhr_bed", lambda r: r.level == "B.Ed / M.Ed / M.Phil" and r.course == "B.Ed"),
+			("bbhr_med", lambda r: r.level == "B.Ed / M.Ed / M.Phil" and r.course != "B.Ed"),
+		)
 		timing = self._format_college_timing()
-		if timing:
-			rows = self.get("degrees") or []
-			for prefix, predicate in (
-				("bbhr_ug", lambda r: r.level == "UG"),
-				("bbhr_pg", lambda r: r.level == "PG"),
-				("bbhr_bed", lambda r: r.level == "B.Ed / M.Ed / M.Phil" and r.course == "B.Ed"),
-				("bbhr_med", lambda r: r.level == "B.Ed / M.Ed / M.Phil" and r.course != "B.Ed"),
-			):
-				if any(predicate(r) and r.status and r.status != "Completed" for r in rows):
-					applicant.set(f"{prefix}_timing", timing)
+		for prefix, predicate in blocks:
+			mine = [r for r in rows if predicate(r)]
+			if mine and mine[0].cgpa:  # one box per block: the first degree's, like its status
+				applicant.set(f"{prefix}_cgpa", mine[0].cgpa)
+			if timing and any(r.status and r.status != "Completed" for r in mine):
+				applicant.set(f"{prefix}_timing", timing)
 		applicant.bbhr_referred_by = self.referred_by()
 		applicant.bbhr_job_enquiry = self.name
 		applicant.status = "Open"

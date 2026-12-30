@@ -9,7 +9,7 @@ saves back into that Job Applicant.
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, format_date, get_url, now_datetime
+from frappe.utils import escape_html, format_date, get_time, get_url, now_datetime
 
 FORM_ROUTE = "/job-application-form"
 RECEIPT_PRINT_FORMAT = "Job Registration Receipt"
@@ -59,6 +59,7 @@ APPLICATION_SECTIONS = [
 			[
 				(f"bbhr_{p}_college", 0),
 				(f"bbhr_{p}_course", 0),
+				(f"bbhr_{p}_cgpa", 0),
 				(f"bbhr_{p}_percentage", 0),
 				(f"bbhr_{p}_timing", 0),
 				(f"bbhr_{p}_year", 0),
@@ -72,19 +73,13 @@ APPLICATION_SECTIONS = [
 			("bbhr_languages_known", 1),
 			("bbhr_additional_skills", 0),
 			("bbhr_hobbies", 0),
-			("bbhr_positive_point_1", 0),
-			("bbhr_positive_point_2", 0),
-			("bbhr_positive_point_3", 0),
+			("bbhr_positive_point", 0),
 		],
 	),
 	(
 		"Experience Details",
 		[
-			("bbhr_exp_company", 0),
-			("bbhr_exp_job_role", 0),
-			("bbhr_exp_years", 0),
-			("bbhr_exp_salary", 0),
-			("bbhr_exp_timing", 0),
+			("bbhr_experience_type", 1),  # Experienced: the page also asks for one block per job
 		],
 	),
 	("Other Details", [("bbhr_medical_problems", 0)]),
@@ -97,8 +92,18 @@ LABEL_OVERRIDES = {
 	"applicant_name": "Full Name",
 	"phone_number": "Mobile No",
 	"bbhr_contact_no_2": "Alternate Mobile No",
-	"bbhr_positive_point_1": "Positive Point 1 (About you)",
+	"bbhr_experience_type": "Are you a Fresher or Experienced?",
 }
+
+# Choices for Languages Known; stored as "Tamil, English".
+LANGUAGES = (
+	"Tamil", "English", "Hindi", "Telugu", "Malayalam", "Kannada", "Urdu",
+	"Assamese", "Badaga", "Bengali", "Bhojpuri", "Bodo", "Dogri", "Gujarati", "Kashmiri", "Kodava", "Konkani",
+	"Maithili", "Manipuri", "Marathi", "Marwari", "Nepali", "Odia", "Punjabi", "Rajasthani", "Sanskrit", "Santali",
+	"Saurashtra", "Sindhi", "Tulu",
+	"Arabic", "Chinese", "French", "German", "Indonesian", "Italian", "Japanese", "Korean", "Malay", "Persian",
+	"Portuguese", "Russian", "Sinhala", "Spanish", "Thai",
+)  # fmt: skip
 
 EDITABLE_FIELDS = {fieldname for _title, fields in APPLICATION_SECTIONS for fieldname, _reqd in fields}
 REQUIRED_FIELDS = {fieldname for _title, fields in APPLICATION_SECTIONS for fieldname, reqd in fields if reqd}
@@ -156,14 +161,28 @@ def form_sections(applicant):
 			)
 		# Education blocks the candidate has nothing in start folded, to keep the page short.
 		folded = title in EDUCATION_SECTIONS and not any(r["value"] for r in rows)
-		sections.append({"title": _(title), "fields": rows, "folded": folded})
+		sections.append({"title": _(title), "fields": rows, "folded": folded, "experience": title == "Experience Details"})
 	return sections
+
+
+def experience_rows(applicant):
+	"""The applicant's jobs, as the page's experience blocks take them."""
+	return [
+		{
+			**{f: row.get(f) or "" for f in ("work_type", "organization", "job_role", "years", "salary")},
+			"currently_working": "Yes" if row.currently_working else "No",
+			**{f: get_time(row.get(f)).strftime("%H:%M") if row.get(f) is not None else "" for f in ("start_time", "end_time")},
+		}
+		for row in applicant.get("bbhr_experiences") or []
+	]
 
 
 def _section_label(label, section):
 	"""'10th School Name' under '10th STD' reads better as 'School Name'."""
-	prefix = section.split(" ")[0] + " "
-	return label[len(prefix) :] if label.startswith(prefix) else label
+	for prefix in (section + " ", section.split(" ")[0] + " "):
+		if label.startswith(prefix):
+			return label[len(prefix) :]
+	return label
 
 
 def send_application_form(applicant, registration=None):
