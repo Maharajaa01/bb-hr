@@ -564,28 +564,58 @@ RECRUITMENT_FIELDS = {
 			"in_standard_filter": 1,
 			"insert_after": "bbhr_assessment_col",
 		},
+		# Terms: the joining type decides whether internship or salary terms are asked.
 		{"fieldname": "bbhr_terms_section", "fieldtype": "Section Break", "label": "Terms Offered", "insert_after": "bbhr_selection"},
-		{"fieldname": "bbhr_office_timing", "fieldtype": "Data", "label": "Timing", "insert_after": "bbhr_terms_section"},
-		{"fieldname": "bbhr_internship_duration", "fieldtype": "Data", "label": "Internship Duration", "insert_after": "bbhr_office_timing"},
-		{
-			"fieldname": "bbhr_internship_stipend",
-			"fieldtype": "Currency",
-			"label": "Internship Stipend Amount",
-			"insert_after": "bbhr_internship_duration",
-		},
-		{"fieldname": "bbhr_terms_col", "fieldtype": "Column Break", "insert_after": "bbhr_internship_stipend"},
-		{"fieldname": "bbhr_part_time_salary", "fieldtype": "Currency", "label": "Part Time Job Salary", "insert_after": "bbhr_terms_col"},
-		{"fieldname": "bbhr_full_time_salary", "fieldtype": "Currency", "label": "Full Time Job Salary", "insert_after": "bbhr_part_time_salary"},
-		{"fieldname": "bbhr_joining_date", "fieldtype": "Date", "label": "Joining Date", "insert_after": "bbhr_full_time_salary"},
-		{"fieldname": "bbhr_joining_job_role", "fieldtype": "Data", "label": "Joining Job Role", "insert_after": "bbhr_joining_date"},
 		{
 			"fieldname": "bbhr_joining_type",
 			"fieldtype": "Select",
-			"label": "Joining Type",
+			"label": "Joining As",
 			"options": JOINING_TYPES,
-			"description": "Decides the joining kit the employee gets (see BB HR Settings).",
-			"insert_after": "bbhr_joining_job_role",
+			"description": "Choose this first: the terms to fill appear below. It also decides the joining kit.",
+			"insert_after": "bbhr_terms_section",
 		},
+		{"fieldname": "bbhr_joining_job_role", "fieldtype": "Data", "label": "Job Role", "insert_after": "bbhr_joining_type"},
+		{"fieldname": "bbhr_terms_col", "fieldtype": "Column Break", "insert_after": "bbhr_joining_job_role"},
+		{"fieldname": "bbhr_joining_date", "fieldtype": "Date", "label": "Joining Date", "insert_after": "bbhr_terms_col"},
+		{
+			"fieldname": "bbhr_office_timing",
+			"fieldtype": "Data",
+			"label": "Working Hours",
+			"description": "e.g. 9 AM to 6 PM",
+			"insert_after": "bbhr_joining_date",
+		},
+		{
+			"fieldname": "bbhr_internship_section",
+			"fieldtype": "Section Break",
+			"label": "Internship Terms",
+			"depends_on": "eval:doc.bbhr_joining_type == 'Internship' || doc.bbhr_internship_duration || doc.bbhr_internship_stipend",
+			"insert_after": "bbhr_office_timing",
+		},
+		{
+			"fieldname": "bbhr_internship_duration",
+			"fieldtype": "Data",
+			"label": "Duration",
+			"description": "e.g. 3 months",
+			"insert_after": "bbhr_internship_section",
+		},
+		{"fieldname": "bbhr_internship_col", "fieldtype": "Column Break", "insert_after": "bbhr_internship_duration"},
+		{
+			"fieldname": "bbhr_internship_stipend",
+			"fieldtype": "Currency",
+			"label": "Stipend Amount",
+			"insert_after": "bbhr_internship_col",
+		},
+		{
+			"fieldname": "bbhr_salary_section",
+			"fieldtype": "Section Break",
+			"label": "Salary Terms",
+			"description": "Fill the one that applies.",
+			"depends_on": "eval:doc.bbhr_joining_type == 'Permanent' || doc.bbhr_full_time_salary || doc.bbhr_part_time_salary",
+			"insert_after": "bbhr_internship_stipend",
+		},
+		{"fieldname": "bbhr_full_time_salary", "fieldtype": "Currency", "label": "Full Time Salary", "insert_after": "bbhr_salary_section"},
+		{"fieldname": "bbhr_salary_col", "fieldtype": "Column Break", "insert_after": "bbhr_full_time_salary"},
+		{"fieldname": "bbhr_part_time_salary", "fieldtype": "Currency", "label": "Part Time Salary", "insert_after": "bbhr_salary_col"},
 	],
 	"Employee": EMPLOYEE_KIT_FIELDS,
 }
@@ -648,8 +678,12 @@ bbhr_demo_section bbhr_demo_topic bbhr_demo_date
 bbhr_office_tab
 bbhr_assessment_section bbhr_skill_name bbhr_skill_rating bbhr_reading_skill
 	bbhr_assessment_col bbhr_selection
-bbhr_terms_section bbhr_joining_type bbhr_joining_date bbhr_joining_job_role bbhr_office_timing
-	bbhr_terms_col bbhr_internship_duration bbhr_internship_stipend bbhr_part_time_salary bbhr_full_time_salary
+bbhr_terms_section bbhr_joining_type bbhr_joining_job_role
+	bbhr_terms_col bbhr_joining_date bbhr_office_timing
+bbhr_internship_section bbhr_internship_duration
+	bbhr_internship_col bbhr_internship_stipend
+bbhr_salary_section bbhr_full_time_salary
+	bbhr_salary_col bbhr_part_time_salary
 
 salary_expectation_tab currency
 	column_break_18 lower_range upper_range
